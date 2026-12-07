@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "story": "US-006-02",
+  "allowed": [
+    {
+      "path": ".agents/skills/agent-auth/SKILL.md",
+      "kind": "file"
+    },
+    {
+      "path": ".agents/skills/agent-auth/references/workflow.md",
+      "kind": "file"
+    },
+    {
+      "path": ".agents/skills/deliver-story/SKILL.md",
+      "kind": "file"
+    },
+    {
+      "path": ".agents/skills/shape-story/SKILL.md",
+      "kind": "file"
+    },
+    {
+      "path": ".agents/skills/walletauth/SKILL.md",
+      "kind": "file"
+    },
+    {
+      "path": "AGENTS.md",
+      "kind": "file"
+    },
+    {
+      "path": "backlog/US-006-01.md",
+      "kind": "file"
+    },
+    {
+      "path": "backlog/US-006-02.md",
+      "kind": "file"
+    },
+    {
+      "path": "cli/agent-distribution.ts",
+      "kind": "file"
+    },
+    {
+      "path": "config/project-structure.json",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/LICENSE",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/compatibility.json",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/package-lock.json",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/package.json",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/scripts/build-bundle.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/scripts/pack.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/scripts/verify.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/src/install-skill.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/src/local-tarball.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/src/walletauth.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/tests/codex-workflow.py",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/tests/distribution.test.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "docs/DEVELOPMENT.md",
+      "kind": "file"
+    },
+    {
+      "path": "docs/PROJECT_STRUCTURE.md",
+      "kind": "file"
+    },
+    {
+      "path": "scripts/build-agent-cli.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "scripts/project-verify.sh",
+      "kind": "file"
+    },
+    {
+      "path": "skills/walletauth/LICENSE",
+      "kind": "file"
+    },
+    {
+      "path": "skills/walletauth/SKILL.md",
+      "kind": "file"
+    },
+    {
+      "path": "skills/walletauth/references/workflow.md",
+      "kind": "file"
+    },
+    {
+      "path": "tests/app/agent-distribution.test.ts",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-006-01/evidence.md",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-006-02/evidence.md",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-006-02/plan.md",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-006-02/scope.json",
+      "kind": "file"
+    }
+  ]
+}

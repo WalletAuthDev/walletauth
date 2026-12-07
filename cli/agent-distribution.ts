@@ -11,7 +11,7 @@ const commands = new Set(['init', 'identity', 'login', 'token', 'request-id', 'i
 export async function runAgentCommand(args: string[]) {
   try {
     const [operation, ...flags] = args;
-    if (!commands.has(operation)) throw new CliError('Unknown agent command. Run agent-auth help.', 2);
+    if (!commands.has(operation)) throw new CliError('Unknown agent command. Run walletauth help.', 2);
     enforceInstalledAgentStorage();
     const parsed = parseOptions([operation, ...flags]);
     await runAgentOperation(operation, parsed.flags, parsed.args, true);

@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "cli": "0.1.0",
+  "skill": "0.1.0",
+  "platform": "linux",
+  "node": ">=22.22.0",
+  "npmForInstallation": ">=10",
+  "flock": "util-linux flock with -w and -E",
+  "localState": "WalletGate US-006 protected state schema (v1)",
+  "provider": {
+    "id": "walletgate",
+    "profile": "US-006 development/test agent profile",
+    "issuerPath": "/api/auth",
+    "requiredGrant": "urn:walletgate:oauth:grant-type:wallet-session",
+    "api": [
+      "agent SIWE challenge and proof",
+      "wallet-owner IAT",
+      "application management",
+      "agent session logout"
+    ]
+  }
+}

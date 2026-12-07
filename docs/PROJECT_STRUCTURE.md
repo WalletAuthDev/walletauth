@@ -26,6 +26,20 @@ Document the intended structure and proposed paths on the story branch before im
 
 The skeleton below describes the adopted US-001-05 layout. Entries marked `[future]` remain documentation-only destinations. The historical mapping explains earlier records without changing their results.
 
+## WalletAuth CLI and skill ownership
+
+```text
+cli/                            Deterministic CLI and the existing internal npm entry
+skills/walletauth/              Canonical standalone skill, workflow reference and license
+.agents/skills/walletauth/      Repository adapter for the canonical skill
+distribution/cli/              Standalone package metadata and license
+  src/                          Installed entry, reviewed local tarball and skill setup
+  scripts/                      Bundle, offline pack and verification entry points
+  tests/                        Package inventory, setup and installed-runtime verification
+```
+
+`distribution/cli/` assembles its bundle from `cli/agent-distribution.ts` and the root lockfile. The build checks that bundled code comes from `cli/` or lockfile-tracked dependencies. Packaging uses the canonical skill as data and never imports server or frontend code. `cli/` stays independent of packaging and uses the server's public HTTP interfaces. The repository adapter delegates to the canonical instructions. The existing `walletgate-cli` skill owns the human-delegated profile. Canonical source ownership takes effect on human acceptance of US-006-02. The published Agent Auth release remains governed by the historical US-006-01 arrangement.
+
 ## Adopted skeleton
 
 ### Frontend and backend ownership

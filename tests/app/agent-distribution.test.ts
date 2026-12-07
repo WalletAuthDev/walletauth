@@ -88,12 +88,23 @@ it('runs the bundled commands on the actual WalletGate public API and reuses the
     const identity = JSON.parse(existing.stdout);
     expect(await cli(state, 'init', '--origin', origin)).toMatchObject({ status: 0, result: { agent_id: identity.agent_id } });
     expect(await cli(state, 'login')).toMatchObject({ status: 0, result: { agent_id: identity.agent_id } });
+    expect(await cli(state, 'token', '--scope', 'clients:read')).toMatchObject({
+      status: 0, result: { scope: 'clients:read' },
+    });
     const request = await cli(state, 'request-id');
     const registration = ['--request-id', request.result.request_id, '--name', 'Bundle test', '--redirect', 'https://app.example/callback'];
     expect((await cli(state, 'iat', ...registration)).status).toBe(0);
     const client = await cli(state, 'create', ...registration);
     expect(client).toMatchObject({ status: 0, result: { application: { name: 'Bundle test' } } });
     expect((await stat(client.result.secret_file)).mode & 0o777).toBe(0o600);
+    const clientId = client.result.application.clientId;
+    expect(await cli(state, 'get', clientId)).toMatchObject({
+      status: 0, result: { application: { clientId } },
+    });
+    const peerState = join(root, 'peer-state');
+    expect((await cli(peerState, 'init', '--origin', origin)).status).toBe(0);
+    expect(await cli(peerState, 'list')).toMatchObject({ status: 0, result: { applications: [] } });
+    expect((await cli(peerState, 'get', clientId)).status).not.toBe(0);
     setResponse(async (request, response) => {
       if (request.method !== 'GET' || !new URL(request.url).pathname.startsWith('/api/applications')) return response;
       const data = await response.json();

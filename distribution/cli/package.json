@@ -1,0 +1,38 @@
+{
+  "name": "@walletauthdev/walletauth",
+  "version": "0.1.0",
+  "description": "WalletAuth autonomous CLI and Agent Skill",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/WalletAuthDev/walletauth.git",
+    "directory": "distribution/cli"
+  },
+  "type": "module",
+  "bin": {
+    "walletauth": "src/walletauth.mjs"
+  },
+  "os": [
+    "linux"
+  ],
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "files": [
+    "src/walletauth.mjs",
+    "src/install-skill.mjs",
+    "src/local-tarball.mjs",
+    "skills/walletauth/SKILL.md",
+    "skills/walletauth/LICENSE",
+    "skills/walletauth/references/workflow.md",
+    "compatibility.json",
+    "bundle/agent-cli.mjs",
+    "bundle/manifest.json",
+    "bundle/third-party.txt",
+    "bundle/LICENSE"
+  ],
+  "scripts": {
+    "test": "node scripts/verify.mjs"
+  },
+  "private": true
+}
