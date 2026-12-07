@@ -447,7 +447,7 @@ npm run start
 
 Use the new absolute path for `DATABASE_PATH` and a trusted HTTPS or loopback origin. Leave `WALLETGATE_AGENT_ALLOW_DELETE` off unless this deployment needs autonomous deletion. This initialization provisions the agent's dedicated OAuth client and resource. An existing database lacking that provisioning requires a new compatible database. Startup performs no migrations.
 
-A Linux agent runtime uses `flock` from util-linux to serialize commands that share protected state. Its identity marker and protected files live under `$XDG_STATE_HOME/walletgate` (or `~/.local/state/walletgate`). Use one isolated runtime state home per independent agent and keep it fixed across restarts. Initialize once with `npm run --silent cli -- init --agent --origin ORIGIN`. The CLI protects the identity key and session credentials locally. The agent's human-facing identifier has the form `address@identity-domain`; OIDC subjects retain their canonical address format. See the [agent-auth command reference](../.agents/skills/agent-auth/references/workflow.md).
+A Linux agent runtime uses `flock` from util-linux to serialize commands that share protected state. Its identity marker and protected files live under `$XDG_STATE_HOME/walletgate` (or `~/.local/state/walletgate`). Use one isolated runtime state home per independent agent and keep it fixed across restarts. Initialize once with `npm run --silent cli -- init --agent --origin ORIGIN`. The CLI protects the identity key and session credentials locally. The agent's human-facing identifier has the form `address@identity-domain`; OIDC subjects retain their canonical address format. See the [WalletAuth command reference](../skills/walletauth/references/workflow.md).
 
 An operator with local access to the enabled test database can suspend or restore an identity:
 
@@ -458,8 +458,28 @@ node --env-file=.env --import tsx scripts/agent-management.ts restore --wallet 0
 
 Suspension cuts off the wallet's autonomous sessions and registration attempts. After restoration, the agent signs in again. Existing apps retain their independent machine authorization. Ordinary agent logout closes only the current session.
 
-### Agent Auth distribution artifact
+### Build and verify the standalone WalletAuth CLI locally
 
-After committing the reviewed CLI inputs, run `node scripts/build-agent-cli.mjs dist/agent-cli` with the locked development dependencies installed. The output contains the Node.js agent entry, MIT and third-party license files, a dependency audit lock, the skill inputs and a source manifest with SHA-256 digests. The independent Agent Auth repository verifies and imports this artifact. Both entries invoke the same autonomous command implementation.
+Commit the CLI, packaging and skill inputs so the build can bind the bundle to the Git revision. With the root lockfile dependencies installed, run:
+
+```sh
+node distribution/cli/scripts/pack.mjs dist/walletauth-cli
+```
+
+The command prints the tarball path, Git revision, source tree, bundled dependency versions, inventory and SHA-256 digest. Record and verify that digest before installing the tarball. With a user-writable prefix on PATH, install from a separate directory:
+
+```sh
+npm install --global --offline --ignore-scripts /absolute/path/to/verified-walletauth.tgz
+walletauth doctor --skill-version 0.1.0
+walletauth setup skills --agent codex --scope project
+```
+
+Use the canonical [WalletAuth skill](../skills/walletauth/SKILL.md) for installed operations. `node distribution/cli/scripts/verify.mjs` builds and installs in a fresh temporary prefix, checks package inventory and local setup, and runs installed CLI regressions. `bash scripts/verify.sh` includes those checks. The package includes the shared deterministic command bundle, canonical skill, source manifest and MIT and third-party notices.
+
+### Source ownership and rollback
+
+Consolidated source ownership takes effect when a human merges the reviewed US-006-02 implementation PR through PROCESS. Before acceptance, compare the pinned legacy revision with the authoritative legacy branch and reconcile newer work. The legacy repository retains its history, publication workflows and artifacts during the transition.
+
+Before acceptance, amend or abandon the story branch and use the prior development path. After acceptance, use a reviewed corrective or revert PR for source regressions. Reversing canonical ownership requires a human decision. A source rollback preserves the legacy repository, published assets, protected identity state, databases and all approval evidence.
 
 The installed CLI verifies WalletGate discovery through `/api/auth/.well-known/openid-configuration`. An enabled server advertises the wallet-session extension grant and the compatible public agent API profile. It binds token and revocation to the trusted origin and uses the existing public agent SIWE, IAT and application endpoints. No authentication credentials are sent during discovery.
