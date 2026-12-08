@@ -36,9 +36,12 @@ distribution/cli/              Standalone package metadata and license
   src/                          Installed entry, reviewed local tarball and skill setup
   scripts/                      Bundle, offline pack and verification entry points
   tests/                        Package inventory, setup and installed-runtime verification
+  downstream/                   Templates for the CLI distribution repository
 ```
 
 `distribution/cli/` assembles its bundle from `cli/agent-distribution.ts` and the root lockfile. The build checks that bundled code comes from `cli/` or lockfile-tracked dependencies. Packaging uses the canonical skill as data and never imports server or frontend code. `cli/` stays independent of packaging and uses the server's public HTTP interfaces. The repository adapter delegates to the canonical instructions. The existing `walletgate-cli` skill owns the human-delegated profile. Canonical source ownership takes effect on human acceptance of US-006-02. The published Agent Auth release remains governed by the historical US-006-01 arrangement.
+
+The canonical manual release workflow at `.github/workflows/release-cli.yml` builds one candidate from `distribution/cli/scripts/`, attests it and can stage it through the protected npm environment. `distribution/cli/downstream/` owns the read-only documentation and the separate manual GitHub publication workflow and helper reviewed for installation into the distribution repository. The downstream repository receives reviewed artifacts and templates. Package assembly and deterministic CLI behavior stay in their canonical owners.
 
 ## Adopted skeleton
 

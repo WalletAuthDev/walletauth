@@ -19,7 +19,9 @@ const json = (args, options) => JSON.parse(run(args, options));
 await test('installs only the reviewed inventory from a local tarball and creates no protected state', async () => {
   const manifest = JSON.parse(await readFile(join(pkg, 'package.json')));
   assert.deepEqual(manifest.bin, { walletauth: 'src/walletauth.mjs' });
-  assert.equal(manifest.private, true);
+  assert.notEqual(manifest.private, true);
+  assert.deepEqual(manifest.publishConfig, { registry: 'https://registry.npmjs.org/', access: 'public' });
+  assert.equal(manifest.homepage, 'https://github.com/WalletAuthDev/cli');
   for (const field of ['dependencies', 'optionalDependencies', 'peerDependencies', 'devDependencies', 'scripts']) {
     assert.equal(Object.hasOwn(manifest, field), false);
   }

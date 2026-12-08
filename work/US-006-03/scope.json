@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "story": "US-006-03",
+  "allowed": [
+    {
+      "path": ".github/workflows/release-cli.yml",
+      "kind": "file"
+    },
+    {
+      "path": "backlog/US-006-02.md",
+      "kind": "file"
+    },
+    {
+      "path": "backlog/US-006-03.md",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/downstream/README.md",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/downstream/publish.yml",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/downstream/release.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/package.json",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/scripts/pack.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/scripts/release-candidate.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/scripts/verify.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/tests/distribution.test.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/tests/release.test.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "docs/DEVELOPMENT.md",
+      "kind": "file"
+    },
+    {
+      "path": "docs/PROJECT_STRUCTURE.md",
+      "kind": "file"
+    },
+    {
+      "path": "tests/e2e/device-fixture.ts",
+      "kind": "file"
+    },
+    {
+      "path": "tests/test_ci.py",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-006-02/evidence.md",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-006-03/evidence.md",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-006-03/plan.md",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-006-03/scope.json",
+      "kind": "file"
+    }
+  ]
+}

@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
@@ -24,16 +25,24 @@ try {
     npm_config_userconfig: npmUserConfig, npm_config_globalconfig: npmGlobalConfig,
     npm_config_offline: 'true', npm_config_ignore_scripts: 'true',
   };
-  const output = execFileSync(process.execPath, [join(distribution, 'scripts/pack.mjs'), root], {
-    encoding: 'utf8', cwd: client, env,
-  });
-  process.stdout.write(output);
-  const { tarball, sha256 } = JSON.parse(output);
+  const supplied = process.argv[2];
+  let tarball, sha256;
+  if (supplied) {
+    tarball = resolve(supplied);
+    sha256 = createHash('sha256').update(await readFile(tarball)).digest('hex');
+  } else {
+    const output = execFileSync(process.execPath, [join(distribution, 'scripts/pack.mjs'), root], {
+      encoding: 'utf8', cwd: client, env,
+    });
+    process.stdout.write(output);
+    ({ tarball, sha256 } = JSON.parse(output));
+  }
   execFileSync('npm', ['install', '--global', '--offline', '--ignore-scripts', '--no-audit', '--no-fund', tarball], {
     cwd: client, env, stdio: 'inherit',
   });
   const executable = join(prefix, 'bin/walletauth');
-  execFileSync(process.execPath, ['--test', join(distribution, 'tests/distribution.test.mjs')], {
+  execFileSync(process.execPath, ['--test', join(distribution, 'tests/distribution.test.mjs'),
+    join(distribution, 'tests/release.test.mjs')], {
     cwd: client, env: { ...env, WALLETAUTH_TEST_PREFIX: prefix, WALLETAUTH_TEST_TARBALL: tarball, WALLETAUTH_TEST_SHA256: sha256 },
     stdio: 'inherit',
   });

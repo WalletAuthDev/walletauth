@@ -1,7 +1,7 @@
 {
   "name": "@walletauthdev/walletauth",
   "version": "0.1.0",
-  "description": "WalletAuth autonomous CLI and Agent Skill",
+  "description": "WalletAuth autonomous CLI",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -34,5 +34,9 @@
   "scripts": {
     "test": "node scripts/verify.mjs"
   },
-  "private": true
+  "homepage": "https://github.com/WalletAuthDev/cli",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  }
 }

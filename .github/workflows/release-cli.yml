@@ -1,0 +1,106 @@
+name: Prepare WalletAuth CLI release
+on: {"workflow_dispatch":{"inputs":{"source":{"description":"Reviewed canonical main commit SHA","required":true,"type":"string"},"version":{"description":"Reviewed stable CLI version","required":true,"type":"string"},"stage":{"description":"Stage the attested candidate on npm after environment approval","default":false,"type":"boolean"}}}}
+permissions: {}
+concurrency:
+  group: cli-release-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Validate approved source selector
+        env:
+          RELEASE_SOURCE: ${{ inputs.source }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == WalletAuthDev/walletauth && "$GITHUB_REF" == refs/heads/main ]]
+          [[ "$RELEASE_SOURCE" == "$GITHUB_SHA" && "$RELEASE_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22.23.3'
+          package-manager-cache: false
+      - run: npm install --global --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org npm@11.21.1
+      - run: node scripts/check-lockfile.mjs && npm ci --no-audit --no-fund
+      - name: Build one audited candidate
+        env:
+          RELEASE_SOURCE: ${{ inputs.source }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          node distribution/cli/scripts/release-candidate.mjs prepare candidate \
+            --source "$RELEASE_SOURCE" --version "$RELEASE_VERSION" --run "$GITHUB_RUN_ID"
+      - name: Verify offline installation and installed CLI regressions using the candidate
+        run: |
+          set -euo pipefail
+          tarball=(candidate/*.tgz)
+          test "${#tarball[@]}" -eq 1
+          node distribution/cli/scripts/verify.mjs "${tarball[0]}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cli-candidate
+          path: candidate
+          if-no-files-found: error
+
+  attest:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: cli-candidate
+          path: candidate
+      - uses: actions/attest-build-provenance@43d14bc2b83dec42d39ecae14e916627a18bb661 # v3
+        with:
+          subject-path: |
+            candidate/*.tgz
+            candidate/release.json
+
+  stage:
+    if: ${{ inputs.stage && github.ref == 'refs/heads/main' }}
+    needs: attest
+    runs-on: ubuntu-24.04
+    environment: npm-staging
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: cli-candidate
+          path: candidate
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22.23.3'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+      - run: npm install --global --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org npm@11.21.1
+      - name: Verify and stage the exact tarball using OIDC
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SOURCE: ${{ inputs.source }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          tarball="candidate/walletauthdev-walletauth-$RELEASE_VERSION.tgz"
+          for asset in "$tarball" candidate/release.json; do
+            gh attestation verify "$asset" --repo WalletAuthDev/walletauth \
+              --signer-workflow WalletAuthDev/walletauth/.github/workflows/release-cli.yml \
+              --source-ref refs/heads/main --source-digest "$RELEASE_SOURCE" --deny-self-hosted-runners
+          done
+          read -r digest _ < <(sha256sum "$tarball")
+          jq -e --arg source "$RELEASE_SOURCE" --arg version "$RELEASE_VERSION" --arg run "$GITHUB_RUN_ID" \
+            --arg filename "${tarball##*/}" --arg sha "$digest" \
+            '.source == $source and .version == $version and .run == $run and .files[$filename] == $sha' candidate/release.json >/dev/null
+          (cd candidate && sha256sum --check --strict checksums.sha256)
+          unset NODE_AUTH_TOKEN NPM_TOKEN
+          npm stage publish "./$tarball" --access=public --tag=latest --ignore-scripts --registry=https://registry.npmjs.org/
