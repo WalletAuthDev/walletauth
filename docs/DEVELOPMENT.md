@@ -483,3 +483,30 @@ Consolidated source ownership takes effect when a human merges the reviewed US-0
 Before acceptance, amend or abandon the story branch and use the prior development path. After acceptance, use a reviewed corrective or revert PR for source regressions. Reversing canonical ownership requires a human decision. A source rollback preserves the legacy repository, published assets, protected identity state, databases and all approval evidence.
 
 The installed CLI verifies WalletGate discovery through `/api/auth/.well-known/openid-configuration`. An enabled server advertises the wallet-session extension grant and the compatible public agent API profile. It binds token and revocation to the trusted origin and uses the existing public agent SIWE, IAT and application endpoints. No authentication credentials are sent during discovery.
+
+### Prepare a WalletAuth CLI release candidate
+
+WalletAuthDev/walletauth owns the build, artifact verification and release templates. The distribution-only repository WalletAuthDev/cli receives the reviewed [downstream guide and workflow inputs](../distribution/cli/downstream/). Translate `publish.yml` and `release.mjs` to `.github/workflows/publish.yml` and `.github/scripts/release.mjs` in the downstream repository. Review the README and the existing CLI MIT notice alongside those files.
+
+Build a candidate from committed inputs and an explicitly reviewed stable version:
+
+```sh
+node distribution/cli/scripts/release-candidate.mjs prepare ./dist/walletauth-cli/candidate \
+  --source "$SOURCE_SHA" --version "$VERSION" --run "$CANONICAL_RUN_ID"
+```
+
+Use a new output directory. In a hosted candidate, the manual workflow supplies its actual run ID, builds once, checks the bundle and installs the exact candidate offline in a clean prefix. The manifest records the canonical source, toolchain, digests and CLI–Skill compatibility. The candidate includes the license and third-party notices, an SPDX SBOM and the bundled dependency audit. The hosted attestation job binds the manifest and tarball to the canonical workflow and source. The local command verifies structure and bundled bytes. GitHub attestation verification requires an actual hosted candidate.
+
+### Configure the hosted release boundaries
+
+Use an independently reviewed setup. In the canonical repository, configure `npm-staging` for the reviewed main-only release workflow and bind the npm Trusted Publisher to the exact repository, `release-cli.yml`, and that environment. Allow staging only. Keep direct publish and automated dist-tag changes disabled. The human confirms scope ownership and uses the separate approved first-package bootstrap. npm may create a publicly visible `0.0.0-stage` placeholder on a package's first staging. Confirm the chosen bootstrap route and its Trusted Publisher behavior before relying on it. [npm staged publishing](https://docs.npmjs.com/staged-publishing/) and [Trusted Publisher setup](https://docs.npmjs.com/trusted-publishers/).
+
+In the downstream repository, a narrowly scoped read credential for the canonical repository's Actions artifacts supplies `CANONICAL_ARTIFACT_READ_TOKEN`. The downstream draft and approval jobs use their separate downstream GitHub tokens. Configure the `release` environment for the authorized human reviewer and disable administrator bypass before permitting public release. Confirm the actual review path works with the repository's settings and leave the existing branch protection in force.
+
+### Publish and recover a reviewed candidate
+
+1. Select the reviewed canonical main revision and stable version. Run the manual canonical workflow. A stage request requires the configured npm environment and re-verifies the candidate before running `npm stage publish`. Review the staged bytes before authorizing promotion.
+2. Dispatch the downstream workflow with the successful canonical run ID, source SHA, version and reviewed tarball SHA-256. Assemble or reconcile the draft. Request the protected publication step only after the human confirms coordinated CLI–Skill readiness and explicitly authorizes release.
+3. The authorized human approves the downstream GitHub release and the matching npm staged package using 2FA. Record both public channel states. The operations can occur separately. Do not announce complete distribution until the independent public installation and lifecycle tests pass.
+
+On an ambiguous outcome, inspect GitHub's release state and the maintainer's npm staging list before retrying. The read-only `status` mode in `distribution/cli/downstream/release.mjs` compares the available public channel bytes or state to the reviewed candidate. It takes the same source, version, run and digest arguments as the workflow, plus `--target` for the original downstream revision. Treat a channel absent from the public registry as unavailable, even if a maintainer can see it staged. Retry only the incomplete operation with the original run and reviewed bytes. Preserve the incomplete state and report a conflict if the published digest differs or the reviewed artifact is unavailable.

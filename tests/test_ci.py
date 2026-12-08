@@ -71,7 +71,12 @@ class WorkflowTests(unittest.TestCase):
     def test_no_parallel_workflow_can_reintroduce_push_runs(self):
         files = set((ROOT / ".github/workflows").glob("*.yml"))
         files.update((ROOT / ".github/workflows").glob("*.yaml"))
-        self.assertEqual(files, {ROOT / ".github/workflows/ci.yml"})
+        release = ROOT / ".github/workflows/release-cli.yml"
+        self.assertEqual(files, {ROOT / ".github/workflows/ci.yml", release})
+        event_line, = re.findall(r"(?m)^on: (.+)$", release.read_text())
+        triggers = json.loads(event_line)
+        self.assertEqual(set(triggers), {"workflow_dispatch"})
+        self.assertFalse(triggers["workflow_dispatch"]["inputs"]["stage"]["default"])
 
     def test_both_required_checks_still_execute_real_checks(self):
         jobs = dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:\n|\Z)",

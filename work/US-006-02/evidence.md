@@ -69,3 +69,7 @@ Local QA covers the Linux candidate and the Codex lifecycle. Local skill install
 ## Human acceptance
 
 In this conversation, the human approved the finished US-006-02 result at `f083eac470ba38f9f9b0dc41d78cd18c605bb2d3` for story PR publication and required CI. Human merge after required CI remains the business acceptance decision under PROCESS.
+
+[Implementation PR #22](https://github.com/WalletAuthDev/walletauth/pull/22) was merged by `WalletAuthDev` (GitHub user ID `287687015`) at `2026-12-07T14:31:43Z`, or `2026-12-07T22:31:43+08:00` in Asia/Shanghai. The merge commit is `4889c28ce0c9eed72c4441c9d0cf7ae1942c1106` on `main`, and the reviewed PR head is `b4fdc627e6b3cee231c4a42137fc0590e5a78877`.
+
+GitHub reports that [Harness and product verification](https://github.com/WalletAuthDev/walletauth/actions/runs/47840455397/job/146702417370) and [PR path scope](https://github.com/WalletAuthDev/walletauth/actions/runs/47840455397/job/146702417863) succeeded on that head in [pull request workflow run 47840455397](https://github.com/WalletAuthDev/walletauth/actions/runs/47840455397).

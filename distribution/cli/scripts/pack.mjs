@@ -24,7 +24,11 @@ try {
   const skill = await readFile(join(repo, 'skills/walletauth/SKILL.md'), 'utf8');
   const manifestFile = await readFile(join(bundle, 'manifest.json'));
   const manifest = JSON.parse(manifestFile);
-  if (packageJson.private !== true || Object.keys(lock.packages).length !== 1 || !Object.hasOwn(lock.packages, '') ||
+  if (packageJson.private === true || packageJson.name !== '@walletauthdev/walletauth' ||
+      packageJson.publishConfig?.registry !== 'https://registry.npmjs.org/' ||
+      packageJson.publishConfig?.access !== 'public' ||
+      packageJson.homepage !== 'https://github.com/WalletAuthDev/cli' ||
+      Object.keys(lock.packages).length !== 1 || !Object.hasOwn(lock.packages, '') ||
       lock.name !== packageJson.name || lock.version !== packageJson.version ||
       compatibility.cli !== packageJson.version || compatibility.skill !== packageJson.version ||
       !/^---\nname: walletauth\ndescription: [^\n]{1,1024}\nlicense: MIT\nmetadata:\n  version: "[^\n]+"\n---\n/.test(skill) ||
