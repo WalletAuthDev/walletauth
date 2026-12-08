@@ -62,3 +62,6 @@ Reviewed the complete branch diff against the approved scope and actual package 
 ## Human acceptance
 
 The human explicitly approved the finished result in this conversation at `97f582b0a8945ed415b1978f421a80e16b376560`, authorizing the implementation PR and required CI. Required checks and human merge establish engineering acceptance. Live publication-mechanism verification follows engineering merge.
+
+- GitHub confirms that `WalletAuthDev` merged [PR #24](https://github.com/WalletAuthDev/walletauth/pull/24) on 2026-12-08 at 07:03:41 UTC. The merge commit is `510c68765088a7997cd52a194bc0f48635005ed9`.
+- The PR head `f080d52b61c689b9303c3f96b84b48614bf0bdc0` passed both required checks before merge. [Harness and product verification](https://github.com/WalletAuthDev/walletauth/actions/runs/48006665782/job/147274451428) · [PR path scope](https://github.com/WalletAuthDev/walletauth/actions/runs/48006665782/job/147274451076)
