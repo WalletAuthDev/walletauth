@@ -19,11 +19,27 @@
       "kind": "file"
     },
     {
+      "path": "distribution/cli/downstream/publish-coordinated.yml",
+      "kind": "file"
+    },
+    {
       "path": "distribution/cli/scripts/build-bundle.mjs",
       "kind": "file"
     },
     {
       "path": "distribution/cli/scripts/pack.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/scripts/release-audit.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/scripts/release-candidate.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/scripts/standalone-candidate.mjs",
       "kind": "file"
     },
     {
@@ -55,6 +71,10 @@
       "kind": "file"
     },
     {
+      "path": "distribution/cli/tests/standalone-candidate.test.mjs",
+      "kind": "file"
+    },
+    {
       "path": "distribution/cli/tests/sync-source.test.mjs",
       "kind": "file"
     },
@@ -64,6 +84,10 @@
     },
     {
       "path": "scripts/project-verify.sh",
+      "kind": "file"
+    },
+    {
+      "path": "tests/test_ci.py",
       "kind": "file"
     },
     {

@@ -1,17 +1,5 @@
 name: Synchronize WalletAuth CLI
-on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/sync-cli.yml'
-      - 'cli/**'
-      - 'skills/walletauth/**'
-      - 'distribution/cli/**'
-      - 'docs/AGENT_CLI_LICENSE.md'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'backend/**'
-  workflow_dispatch:
+on: {"push":{"branches":["main"],"paths":[".github/workflows/sync-cli.yml","cli/**","skills/walletauth/**","distribution/cli/**","docs/AGENT_CLI_LICENSE.md","package.json","package-lock.json","backend/**"]},"workflow_dispatch":{}}
 permissions: {}
 concurrency:
   group: walletauth-cli-sync

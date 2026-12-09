@@ -45,3 +45,9 @@ The maintainer confirmed the private App installation on `WalletAuthDev/cli` and
 
 - Add the independent development package, frozen lockfile and CLI-only TypeScript config under `distribution/cli/standalone/` for mirroring to the downstream root. Extend the existing packager and installed checks to handle both the historical scoped build and the unscoped downstream build.
 - Add the downstream-owned `ci.yml` template under `distribution/cli/downstream/`. The synchronization manifest excludes all workflow paths. A reviewed installation of the template belongs to a separate downstream change.
+- Extend the workflow inventory fixture in `tests/test_ci.py` to recognize only the new approved synchronization trigger and enforce its main-branch and app-token limits. Preserve the unrelated full-verification trigger and checks.
+
+## Downstream candidate and npm staging paths
+
+- Extract the existing audit/SBOM logic into a shared packaging module. The standalone candidate captures one downstream commit, the synchronized source, the canonical Skill contents and the reviewed package digests.
+- Add a downstream `publish-coordinated.yml` template with version-bump preparation, candidate checks, a separate attestation job and a protected stage-only job. Its name is distinct from the historical downstream artifact publication workflow. Staging pins the exact run and tarball and records the result separately.

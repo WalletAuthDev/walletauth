@@ -68,15 +68,36 @@ class WorkflowTests(unittest.TestCase):
             with self.subTest(event=event, action=action, base=base):
                 self.assertEqual(selected(config, event, action, base), expected)
 
-    def test_no_parallel_workflow_can_reintroduce_push_runs(self):
+    def test_only_reviewed_workflows_are_present(self):
         files = set((ROOT / ".github/workflows").glob("*.yml"))
         files.update((ROOT / ".github/workflows").glob("*.yaml"))
         release = ROOT / ".github/workflows/release-cli.yml"
-        self.assertEqual(files, {ROOT / ".github/workflows/ci.yml", release})
-        event_line, = re.findall(r"(?m)^on: (.+)$", release.read_text())
-        triggers = json.loads(event_line)
-        self.assertEqual(set(triggers), {"workflow_dispatch"})
-        self.assertFalse(triggers["workflow_dispatch"]["inputs"]["stage"]["default"])
+        sync = ROOT / ".github/workflows/sync-cli.yml"
+        self.assertEqual(files, {ROOT / ".github/workflows/ci.yml", release, sync})
+        release_triggers = triggers(release.read_text())
+        self.assertEqual(set(release_triggers), {"workflow_dispatch"})
+        self.assertFalse(release_triggers["workflow_dispatch"]["inputs"]["stage"]["default"])
+
+    def test_sync_is_limited_to_protected_main_and_the_cli_repository(self):
+        sync = (ROOT / ".github/workflows/sync-cli.yml").read_text()
+        config = triggers(sync)
+        self.assertEqual(set(config), {"push", "workflow_dispatch"})
+        self.assertEqual(config["push"], {
+            "branches": ["main"],
+            "paths": [
+                ".github/workflows/sync-cli.yml", "cli/**", "skills/walletauth/**", "distribution/cli/**",
+                "docs/AGENT_CLI_LICENSE.md", "package.json", "package-lock.json", "backend/**",
+            ],
+        })
+        self.assertIn("github.repository == 'WalletAuthDev/walletauth' && github.ref == 'refs/heads/main'", sync)
+        self.assertIn("environment: cli-sync", sync)
+        self.assertIn("repositories: cli", sync)
+        self.assertIn("permission-contents: write", sync)
+        self.assertIn("permission-pull-requests: write", sync)
+        self.assertNotIn("permission-workflows:", sync)
+        self.assertNotIn("npm stage publish", sync)
+        self.assertNotIn("scripts/verify.sh", sync)
+        self.assertNotRegex(sync, r"(?m)^\s+contents:\s+write")
 
     def test_both_required_checks_still_execute_real_checks(self):
         jobs = dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:\n|\Z)",
