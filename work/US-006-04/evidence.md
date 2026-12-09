@@ -51,6 +51,13 @@ Status: IN_PROGRESS
 - The synchronized source from `d1d919e` generated a local candidate in downstream fixture commit `d97eaaade5a4157e9bc7c6c6cf1404def528849f`. The tarball SHA-256 was `2c22577db53f42b11fa45397c31fedbab9d71399fd019f9ae2f06bb2a89fab31`. The local run selector was a fixture. Candidate and SBOM verification passed, a modified security report was rejected, and all 14 installed CLI compatibility tests passed against the exact tarball. This artifact is separate from the npm ownership bootstrap tarball.
 - The 44 Python harness tests, eight synchronization/candidate tests and actionlint for the upstream synchronization and both downstream workflow templates passed. Existing dependency baselines and the complete declared scope check passed. The full product suite was not rerun after implementation in this checkpoint.
 
+## Public npm bootstrap publication
+
+- The maintainer reported approving the npm stage. The registry shows `walletauth-cli@0.1.0` published at `2026-12-09T12:35:31.987Z` and tagged `latest`. The earlier `0.0.0-stage` placeholder still exists.
+- The downloaded npm tarball matched the reviewed local bootstrap file byte-for-byte. SHA-256 was `88846365ed5e74f4116a72af5e0400ce90596178ef6f508385748783a3cc9e8b`. A clean, version-pinned registry install with lifecycle scripts disabled matched the extracted tarball. `walletauth --version` returned `0.1.0` without creating wallet state.
+- The npm registry metadata has a registry signature but no build provenance attestation for `0.1.0`. GitHub reported no CLI releases, and the Skill catalog advertised no Git refs. This is npm-only bootstrap publication. The coordinated release has not met its provenance, GitHub, or Skill criteria.
+- The already published `walletauth-cli@0.1.0` cannot be replaced with the bytes of a hosted build. Prepare any coordinated release at a new version and retain this record of the partial publication.
+
 ## Remaining delivery work
 
-Implement release reconciliation and public Skill promotion. Verify the GitHub release and npm approvals and the public installation paths against a hosted candidate before claiming their acceptance criteria. Hosted workflow installation, protected environments and stage-only Trusted Publishing configuration remain subject to review. No repository was updated remotely and no hosted release or CI run was requested in this checkpoint. The existing bootstrap stage remains pending.
+Implement release reconciliation and public Skill promotion. Verify the GitHub release and npm approvals and the public installation paths against a hosted candidate before claiming their acceptance criteria. Hosted workflow installation, protected environments and stage-only Trusted Publishing configuration remain subject to review. No repository was updated remotely and no hosted release or CI run was requested in this checkpoint.
