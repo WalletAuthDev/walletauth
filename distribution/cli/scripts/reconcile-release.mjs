@@ -266,7 +266,10 @@ export async function reconcile(mode, directory, selection, receiptPath) {
   const npm = await verifyPublishedNpm(selection);
   if (mode === 'publish') {
     if (npm !== 'verified' || github.status === 'absent' || github.missing.length) throw new Error('Publication needs verified npm bytes and a complete GitHub draft.');
-    if (github.status === 'draft') gh(['release', 'edit', tag, '--repo', repository, '--draft=false', '--latest']);
+    if (github.status === 'draft') {
+      await verifyCurrentVersion(selection);
+      gh(['release', 'edit', tag, '--repo', repository, '--draft=false', '--latest']);
+    }
     github = inspect();
     if (github.status !== 'public') throw new Error('GitHub publication is unconfirmed.');
   }

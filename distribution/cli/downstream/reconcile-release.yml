@@ -2,7 +2,7 @@ name: Reconcile coordinated WalletAuth release
 on: {"schedule":[{"cron":"23 * * * *"}],"workflow_dispatch":{"inputs":{"run":{"description":"Exact coordinated staging run ID","required":true,"type":"string"}}}}
 permissions: {}
 concurrency:
-  group: walletauth-coordinated-release
+  group: walletauth-release-reconciliation
   cancel-in-progress: false
 
 jobs:

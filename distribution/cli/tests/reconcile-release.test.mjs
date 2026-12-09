@@ -146,6 +146,8 @@ test('catalog publication preserves unrelated files, is idempotent, and refuses 
 
 test('reconciliation cannot create a new npm stage and GitHub publication remains protected', async () => {
   const workflow = await readFile(new URL('../downstream/reconcile-release.yml', import.meta.url), 'utf8');
+  const release = await readFile(new URL('../downstream/publish-coordinated.yml', import.meta.url), 'utf8');
+  assert.notEqual(workflow.match(/^  group: (.+)$/m)[1], release.match(/^  group: (.+)$/m)[1]);
   const publish = workflow.split('\n  publish:\n')[1].split('\n  catalog:\n')[0];
   assert.match(publish, /needs\.inspect\.outputs\.npm == 'verified'/);
   assert.match(publish, /environment: release/);
