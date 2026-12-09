@@ -589,3 +589,15 @@ Use a new coordinated version after hosted setup and review. Apply the same
 version to the package manifest, package lock, compatibility record and
 canonical Skill metadata, and submit the version bump as a separate reviewed
 upstream PR after the initial synchronization and reviewed workflow setup.
+
+For a future separately approved ownership transfer, first resolve open sync
+PRs and stop upstream synchronization. The CLI repository then owns the
+version, deterministic sources and Skill files directly. In the reviewed
+transfer PR, remove the synchronization record and pin a reviewed server
+fixture SHA as `WALLETAUTH_COMPATIBILITY_SOURCE` in the CLI repository. Release
+workflows stay in the CLI repository. Remove the former upstream environment
+secret and obsolete write access to the CLI repository while retaining the
+catalog-specific installation. Verify independent install, lint, build, tests
+and candidate preparation in an isolated checkout before switching ownership.
+The CLI package, executable and Trusted Publisher binding stay in the same
+repository. No production transfer is part of US-006-04.

@@ -77,7 +77,7 @@ export async function applySkillSnapshot(catalog, files, manifest) {
     }
     if (!versionBump(previous.version, next.version)) {
       if (pretty(previous) !== pretty(next)) throw new Error('This Skill version already identifies a different release.');
-      return { changed: false, version: next.version };
+      return { changed: false, version: next.version, catalogCommit: git('rev-parse', 'HEAD') };
     }
   } else if (Object.keys(current).length) {
     throw new Error('An unmanaged WalletAuth Skill already exists in the catalog.');
@@ -107,5 +107,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const files = Object.fromEntries(inventory.map(path => [path,
     execFileSync('tar', ['-xOzf', tarball, 'package/' + publishedRoot + '/' + path])]));
   const result = await applySkillSnapshot(positionals[1], files, manifest);
-  console.log(JSON.stringify({ ...publicStatus, ...result, skill: result.changed ? 'promotion-pending' : 'verified' }));
+  console.log(JSON.stringify({ ...publicStatus, ...result,
+    skill: result.changed ? 'promotion-pending' : 'verified',
+    status: result.changed ? 'github-published' : 'complete' }));
 }

@@ -97,6 +97,7 @@ test('stage receipts are tied to the candidate and an ambiguous stage stays atte
   assert.equal(stageState({ ...receipt, status: 'staged', stageId }, manifest), 'staged');
   assert.throws(() => stageState({ ...receipt, status: 'staged', stageId, run: '321' }, manifest), /not bound/);
   assert.throws(() => stageState({ ...receipt, status: 'staged' }, manifest), /not bound/);
+  assert.throws(() => stageState({ ...receipt, status: 'staged', stageId: '-'.repeat(36) }, manifest), /not bound/);
 });
 
 test('GitHub drafts resume with missing assets and public history cannot be repaired by replacement', () => {
@@ -132,11 +133,25 @@ test('catalog publication preserves unrelated files, is idempotent, and refuses 
   assert.equal(await readFile(join(directory, 'README.md'), 'utf8'), 'catalog-owned docs\n');
   git(directory, 'add', '-A');
   git(directory, 'commit', '-qm', 'Verified skill publication');
-  assert.deepEqual(await applySkillSnapshot(directory, contents, manifest), { changed: false, version: selection.version });
+  assert.deepEqual(await applySkillSnapshot(directory, contents, manifest), {
+    changed: false, version: selection.version, catalogCommit: git(directory, 'rev-parse', 'HEAD').trim(),
+  });
   await assert.rejects(applySkillSnapshot(directory, contents, { ...manifest, version: '0.1.0' }), /downgrade/);
   await assert.rejects(applySkillSnapshot(directory, contents, { ...manifest, source: '4'.repeat(40) }), /different release/);
   await writeFile(join(directory, 'skills/walletauth/SKILL.md'), 'Unreviewed catalog edit');
   git(directory, 'add', '-A');
   git(directory, 'commit', '-qm', 'Manual edit');
   await assert.rejects(applySkillSnapshot(directory, contents, manifest), /differs from its record/);
+});
+
+test('reconciliation cannot create a new npm stage and GitHub publication remains protected', async () => {
+  const workflow = await readFile(new URL('../downstream/reconcile-release.yml', import.meta.url), 'utf8');
+  const publish = workflow.split('\n  publish:\n')[1].split('\n  catalog:\n')[0];
+  assert.match(publish, /needs\.inspect\.outputs\.npm == 'verified'/);
+  assert.match(publish, /environment: release/);
+  assert.match(publish, /reconcile-release\.mjs publish/);
+  const catalog = workflow.split('\n  catalog:\n')[1];
+  assert.match(catalog, /needs\.inspect\.outputs\.github == 'public' \|\| needs\.publish\.result == 'success'/);
+  assert.match(catalog, /repositories: skills/);
+  assert.doesNotMatch(workflow, /npm (?:publish|stage|dist-tag)|id-token: write/);
 });

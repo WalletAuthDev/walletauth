@@ -73,7 +73,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: WalletAuthDev/walletauth
-          ref: ${{ needs.build.outputs.upstream }}
+          ref: ${{ needs.build.outputs.upstream || vars.WALLETAUTH_COMPATIBILITY_SOURCE }}
           persist-credentials: false
           path: test-server
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -87,7 +87,7 @@ jobs:
       - name: Run packaged CLI regressions against the pinned test server
         working-directory: test-server
         env:
-          UPSTREAM: ${{ needs.build.outputs.upstream }}
+          UPSTREAM: ${{ needs.build.outputs.upstream || vars.WALLETAUTH_COMPATIBILITY_SOURCE }}
           VERSION: ${{ needs.build.outputs.version }}
           DIGEST: ${{ needs.build.outputs.digest }}
         run: |

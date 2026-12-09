@@ -13,13 +13,25 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Match the Skill to the verified CLI release
         env:
           GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
           record=skills/walletauth-release.json
+          if [[ ! -e "$record" && ! -L "$record" && ! -e skills/walletauth && ! -L skills/walletauth ]]; then
+            [[ "$BASE" =~ ^[a-f0-9]{40}$ ]]
+            if [[ "$BASE" != 0000000000000000000000000000000000000000 ]]; then
+              git cat-file -e "$BASE^{commit}"
+              test -z "$(git ls-tree "$BASE" -- "$record" skills/walletauth)"
+            fi
+            echo 'No Skill has been released in this catalog yet.'
+            exit 0
+          fi
+          test -f "$record" && test ! -L "$record" && test ! -L skills
           version=$(jq -er '.version | select(test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"))' "$record")
           source=$(jq -er '.source | select(test("^[a-f0-9]{40}$"))' "$record")
           digest=$(jq -er '.tarballSha256 | select(test("^[a-f0-9]{64}$"))' "$record")
@@ -27,6 +39,8 @@ jobs:
             (.files | keys == ["LICENSE","SKILL.md","references/workflow.md"])' "$record" >/dev/null
           gh release view "v$version" --repo WalletAuthDev/cli --json isDraft,isPrerelease |
             jq -e '(.isDraft or .isPrerelease) | not' >/dev/null
+          curl --fail --silent --show-error --max-time 20 https://registry.npmjs.org/walletauth-cli |
+            jq -e --arg version "$version" '."dist-tags".latest == $version' >/dev/null
           target=$(mktemp -d)
           tarball="walletauth-cli-$version.tgz"
           gh release download "v$version" --repo WalletAuthDev/cli --dir "$target" --pattern "$tarball"

@@ -16,6 +16,7 @@ const branch = 'refs/heads/main';
 const workflow = '.github/workflows/publish-coordinated.yml';
 const provenance = 'https://slsa.dev/provenance/v1';
 const stable = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+const stageId = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const maxResponse = 8 * 1024 * 1024;
 const digest = (algorithm, value) => createHash(algorithm).update(value).digest('hex');
 const archive = version => packageName + '-' + version + '.tgz';
@@ -150,7 +151,7 @@ export function stageState(receipt, manifest) {
   if (!receipt || !['staged', 'staging-attempted'].includes(receipt.status) ||
       receipt.package !== packageName || receipt.version !== manifest.version || receipt.run !== manifest.run ||
       receipt.sha256 !== manifest.files[archive(manifest.version)] ||
-      (receipt.status === 'staged' && !/^[a-f0-9-]{36}$/.test(receipt.stageId))) {
+      (receipt.status === 'staged' && !stageId.test(receipt.stageId))) {
     throw new Error('Staging evidence is absent or not bound to the selected candidate.');
   }
   return receipt.status;
