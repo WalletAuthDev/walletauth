@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
 const distribution = fileURLToPath(new URL('../', import.meta.url));
+const project = JSON.parse(await readFile(join(repo, 'package.json'), 'utf8'));
+const standalone = project.private === true && project.name === 'walletauth-cli';
 const root = await mkdtemp(join(tmpdir(), 'walletauth-verify-'));
 const client = join(root, 'client');
 try {
@@ -41,14 +43,24 @@ try {
     cwd: client, env, stdio: 'inherit',
   });
   const executable = join(prefix, 'bin/walletauth');
-  execFileSync(process.execPath, ['--test', join(distribution, 'tests/distribution.test.mjs'),
-    join(distribution, 'tests/release.test.mjs')], {
-    cwd: client, env: { ...env, WALLETAUTH_TEST_PREFIX: prefix, WALLETAUTH_TEST_TARBALL: tarball, WALLETAUTH_TEST_SHA256: sha256 },
+  const tests = [join(distribution, 'tests/distribution.test.mjs')];
+  if (!standalone) tests.push(join(distribution, 'tests/release.test.mjs'));
+  execFileSync(process.execPath, ['--test', ...tests], {
+    cwd: client, env: { ...env, WALLETAUTH_TEST_PREFIX: prefix, WALLETAUTH_TEST_TARBALL: tarball,
+      WALLETAUTH_TEST_SHA256: sha256, WALLETAUTH_TEST_PACKAGE: standalone ? 'walletauth-cli' : '@walletauthdev/walletauth' },
     stdio: 'inherit',
   });
-  execFileSync('npm', ['test', '--', 'tests/app/agent-distribution.test.ts', 'tests/app/agent-cli.test.ts'], {
-    cwd: repo, env: { ...process.env, AGENT_AUTH_TEST_EXECUTABLE: executable }, stdio: 'inherit',
-  });
+  if (standalone) {
+    const installed = execFileSync(executable, ['--version'], { cwd: client, env, encoding: 'utf8' });
+    const onDemand = execFileSync('npm', ['exec', '--offline', '--ignore-scripts', '--yes',
+      '--package=' + tarball, '--', 'walletauth', '--version'], { cwd: client, env: { ...env, PATH: process.env.PATH }, encoding: 'utf8' });
+    if (onDemand !== installed) throw new Error('Offline npm exec reported a different version.');
+    console.log('Verified offline npm exec: ' + onDemand.trim());
+  } else {
+    execFileSync('npm', ['test', '--', 'tests/app/agent-distribution.test.ts', 'tests/app/agent-cli.test.ts'], {
+      cwd: repo, env: { ...process.env, AGENT_AUTH_TEST_EXECUTABLE: executable }, stdio: 'inherit',
+    });
+  }
 } finally {
   await rm(root, { recursive: true, force: true });
 }

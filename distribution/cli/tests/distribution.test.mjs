@@ -8,7 +8,8 @@ import { test } from 'node:test';
 const prefix = process.env.WALLETAUTH_TEST_PREFIX;
 const tarball = process.env.WALLETAUTH_TEST_TARBALL;
 const sha256 = process.env.WALLETAUTH_TEST_SHA256;
-const pkg = join(prefix, 'lib/node_modules/@walletauthdev/walletauth');
+const packageName = process.env.WALLETAUTH_TEST_PACKAGE ?? '@walletauthdev/walletauth';
+const pkg = join(prefix, 'lib/node_modules', packageName);
 const executable = join(prefix, 'bin/walletauth');
 const skill = 'skills/walletauth';
 const references = ['SKILL.md', 'LICENSE', 'references/workflow.md'];
@@ -18,6 +19,7 @@ const json = (args, options) => JSON.parse(run(args, options));
 
 await test('installs only the reviewed inventory from a local tarball and creates no protected state', async () => {
   const manifest = JSON.parse(await readFile(join(pkg, 'package.json')));
+  assert.equal(manifest.name, packageName);
   assert.deepEqual(manifest.bin, { walletauth: 'src/walletauth.mjs' });
   assert.notEqual(manifest.private, true);
   assert.deepEqual(manifest.publishConfig, { registry: 'https://registry.npmjs.org/', access: 'public' });

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "targetRepository": "WalletAuthDev/cli",
+  "preserve": [".github", "AGENTS.md", "LICENSE", "README.md"],
+  "paths": [
+    { "source": "distribution/cli/standalone/package.json", "target": "package.json", "delete": false },
+    { "source": "distribution/cli/standalone/package-lock.json", "target": "package-lock.json", "delete": false },
+    { "source": "distribution/cli/standalone/tsconfig.json", "target": "tsconfig.json", "delete": false },
+    { "source": "cli", "target": "cli", "delete": true },
+    { "source": "skills/walletauth", "target": "skills/walletauth", "delete": true },
+    { "source": "docs/AGENT_CLI_LICENSE.md", "target": "docs/AGENT_CLI_LICENSE.md", "delete": false },
+    { "source": "distribution/cli/LICENSE", "target": "distribution/cli/LICENSE", "delete": false },
+    { "source": "distribution/cli/compatibility.json", "target": "distribution/cli/compatibility.json", "delete": false },
+    { "source": "distribution/cli/package.json", "target": "distribution/cli/package.json", "delete": false },
+    { "source": "distribution/cli/package-lock.json", "target": "distribution/cli/package-lock.json", "delete": false },
+    { "source": "distribution/cli/scripts/build-bundle.mjs", "target": "distribution/cli/scripts/build-bundle.mjs", "delete": false },
+    { "source": "distribution/cli/scripts/pack.mjs", "target": "distribution/cli/scripts/pack.mjs", "delete": false },
+    { "source": "distribution/cli/scripts/verify.mjs", "target": "distribution/cli/scripts/verify.mjs", "delete": false },
+    { "source": "scripts/check-lockfile.mjs", "target": "scripts/check-lockfile.mjs", "delete": false },
+    { "source": "distribution/cli/src", "target": "distribution/cli/src", "delete": true },
+    { "source": "distribution/cli/tests/distribution.test.mjs", "target": "distribution/cli/tests/distribution.test.mjs", "delete": false }
+  ]
+}
