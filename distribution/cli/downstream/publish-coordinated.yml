@@ -1,0 +1,208 @@
+name: Prepare and stage coordinated WalletAuth release
+on: {"push":{"branches":["main"],"paths":["distribution/cli/package.json"]}}
+permissions: {}
+concurrency:
+  group: walletauth-coordinated-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'WalletAuthDev/cli' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      bumped: ${{ steps.version.outputs.bumped }}
+      version: ${{ steps.version.outputs.version }}
+      upstream: ${{ steps.candidate.outputs.upstream }}
+      digest: ${{ steps.candidate.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22.23.3'
+          package-manager-cache: false
+      - name: Require a stable version increase on protected main
+        id: version
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          [[ "$BEFORE" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$BEFORE" "$GITHUB_SHA"
+          if ! git cat-file -e "$BEFORE:distribution/cli/package.json"; then
+            echo 'bumped=false' >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          old=$(git show "$BEFORE:distribution/cli/package.json" | jq -er .version)
+          version=$(jq -er .version distribution/cli/package.json)
+          bumped=$(node distribution/cli/scripts/standalone-candidate.mjs version-bump "$old" "$version")
+          printf 'bumped=%s\nversion=%s\n' "$bumped" "$version" >>"$GITHUB_OUTPUT"
+      - if: steps.version.outputs.bumped == 'true'
+        run: node scripts/check-lockfile.mjs && npm ci --no-audit --no-fund && npm run lint && npm run typecheck
+      - name: Build and inspect one unscoped candidate
+        id: candidate
+        if: steps.version.outputs.bumped == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          script=distribution/cli/scripts/standalone-candidate.mjs
+          node "$script" prepare candidate --source "$GITHUB_SHA" --version "$VERSION" --run "$GITHUB_RUN_ID"
+          tarball="walletauth-cli-$VERSION.tgz"
+          node distribution/cli/scripts/verify.mjs "candidate/$tarball"
+          jq -r --arg tarball "$tarball" '"digest=" + .files[$tarball], "upstream=" + (.upstream // "")' \
+            candidate/candidate.json >>"$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: steps.version.outputs.bumped == 'true'
+        with:
+          name: coordinated-candidate
+          path: candidate
+          if-no-files-found: error
+
+  compatibility:
+    if: needs.build.outputs.bumped == 'true'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: WalletAuthDev/walletauth
+          ref: ${{ needs.build.outputs.upstream || vars.WALLETAUTH_COMPATIBILITY_SOURCE }}
+          persist-credentials: false
+          path: test-server
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22.23.3'
+          package-manager-cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: coordinated-candidate
+          path: candidate
+      - name: Run packaged CLI regressions against the pinned test server
+        working-directory: test-server
+        env:
+          UPSTREAM: ${{ needs.build.outputs.upstream || vars.WALLETAUTH_COMPATIBILITY_SOURCE }}
+          VERSION: ${{ needs.build.outputs.version }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$UPSTREAM" =~ ^[0-9a-f]{40}$ && "$(git rev-parse HEAD)" == "$UPSTREAM" ]]
+          candidate="$GITHUB_WORKSPACE/candidate/walletauth-cli-$VERSION.tgz"
+          printf '%s  %s\n' "$DIGEST" "$candidate" | sha256sum --check --strict
+          prefix=$(mktemp -d)
+          npm install --global --prefix "$prefix" --offline --ignore-scripts --no-audit --no-fund "$candidate"
+          node scripts/check-lockfile.mjs && npm ci --no-audit --no-fund
+          AGENT_AUTH_TEST_EXECUTABLE="$prefix/bin/walletauth" npm test -- \
+            tests/app/agent-distribution.test.ts tests/app/agent-cli.test.ts
+
+  attest:
+    needs: [build, compatibility]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: coordinated-candidate
+          path: candidate
+      - uses: actions/attest-build-provenance@43d14bc2b83dec42d39ecae14e916627a18bb661 # v3
+        with:
+          subject-path: |
+            candidate/*.tgz
+            candidate/candidate.json
+
+  draft:
+    needs: [build, attest]
+    runs-on: ubuntu-24.04
+    permissions:
+      attestations: read
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22.23.3'
+          package-manager-cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: coordinated-candidate
+          path: candidate
+      - name: Preserve the validated artifact as a GitHub draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          node distribution/cli/scripts/reconcile-release.mjs draft candidate \
+            --source "$GITHUB_SHA" --version "$VERSION" --run "$GITHUB_RUN_ID" --hash "$DIGEST"
+
+  stage:
+    if: github.run_attempt == 1 && github.repository == 'WalletAuthDev/cli' && github.ref == 'refs/heads/main'
+    needs: [build, draft]
+    runs-on: ubuntu-24.04
+    environment: npm-staging
+    permissions:
+      attestations: read
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22.23.3'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+      - run: npm install --global --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org npm@11.21.1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: coordinated-candidate
+          path: candidate
+      - name: Verify hosted attestations, then stage once through npm OIDC
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          tarball="candidate/walletauth-cli-$VERSION.tgz"
+          for asset in "$tarball" candidate/candidate.json; do
+            gh attestation verify "$asset" --repo WalletAuthDev/cli \
+              --signer-workflow WalletAuthDev/cli/.github/workflows/publish-coordinated.yml \
+              --source-ref refs/heads/main --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
+          done
+          node distribution/cli/scripts/standalone-candidate.mjs verify candidate \
+            --source "$GITHUB_SHA" --version "$VERSION" --run "$GITHUB_RUN_ID" --hash "$DIGEST"
+          latest=$(gh api repos/WalletAuthDev/cli/contents/distribution/cli/package.json --jq .content | base64 -d | jq -er .version)
+          test "$latest" = "$VERSION"
+          npm view walletauth-cli versions --json --registry=https://registry.npmjs.org/ |
+            jq -e --arg version "$VERSION" 'type == "array" and index($version) == null' >/dev/null
+          jq -n --arg version "$VERSION" --arg digest "$DIGEST" --arg run "$GITHUB_RUN_ID" \
+            '{status: "staging-attempted", package: "walletauth-cli", version: $version, sha256: $digest, run: $run}' > stage-receipt.json
+          unset GH_TOKEN NODE_AUTH_TOKEN NPM_TOKEN
+          receipt=$(npm stage publish "./$tarball" --access=public --tag=latest --ignore-scripts \
+            --provenance --json --registry=https://registry.npmjs.org/)
+          stage_id=$(jq -er --arg version "$VERSION" --arg shasum "$(sha1sum "$tarball" | cut -d' ' -f1)" \
+            '(.["walletauth-cli"] // .) |
+              select(.name == "walletauth-cli" and .version == $version and .shasum == $shasum) |
+              .stageId | strings | select(test("^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"))' <<<"$receipt")
+          jq --arg stageId "$stage_id" '. + {status: "staged", stageId: $stageId}' stage-receipt.json > confirmed-stage.json
+          mv confirmed-stage.json stage-receipt.json
+          cat stage-receipt.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always() && hashFiles('stage-receipt.json') != ''
+        with:
+          name: stage-receipt
+          path: stage-receipt.json
+          if-no-files-found: error

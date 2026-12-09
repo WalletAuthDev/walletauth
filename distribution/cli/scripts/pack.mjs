@@ -19,6 +19,7 @@ try {
     stdio: ['ignore', 2, 'inherit'],
   });
   const packageJson = await json(join(packageRoot, 'package.json'));
+  const project = await json(join(repo, 'package.json'));
   const lock = await json(join(packageRoot, 'package-lock.json'));
   const compatibility = await json(join(packageRoot, 'compatibility.json'));
   const skill = await readFile(join(repo, 'skills/walletauth/SKILL.md'), 'utf8');
@@ -38,6 +39,10 @@ try {
   }
   compatibility.manifestSha256 = digest(manifestFile);
   const { scripts, ...installedPackage } = packageJson;
+  if (project.private === true && project.name === 'walletauth-cli') {
+    installedPackage.name = 'walletauth-cli';
+    installedPackage.repository = { type: 'git', url: 'git+https://github.com/WalletAuthDev/cli.git' };
+  }
   await writeFile(join(stage, 'package.json'), JSON.stringify(installedPackage, null, 2) + '\n');
   await writeFile(join(stage, 'compatibility.json'), JSON.stringify(compatibility, null, 2) + '\n');
   await cp(join(packageRoot, 'LICENSE'), join(stage, 'LICENSE'));

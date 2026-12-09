@@ -259,3 +259,7 @@ The existing Linux CLI owns protected identity in `cli/identity.ts` and session/
 WalletGate retains the behavior in `cli/`. The packaged adapter uses the same agent command path, with discovery and installed-state location checks in the CLI. `scripts/build-agent-cli.mjs` creates an independently runnable bundle and a source and dependency manifest. Integration coverage lives under `tests/app/`.
 
 The independent `CoinsAgent/agent-auth` repository owns the npm package, installation, canonical release skill, compatibility and release automation. Its installed executable delegates WalletGate commands to the verified artifact in `vendor/walletgate/`. Its tests and release scripts consume the artifact manifest and use WalletGate's documented public HTTP interfaces. The [delivery plan](../work/US-006-01/plan.md) defines the paths and owners in both repositories.
+
+## US-006-04 CLI source synchronization
+
+`distribution/cli/sync-manifest.json` defines the exact WalletAuth source and packaging inputs that a downstream checkout can receive. `distribution/cli/scripts/sync-source.mjs` copies committed Git blobs and records their digests in the downstream checkout's `.walletauth-sync.json`. The manifest excludes downstream workflows and governance files. Source and release tools remain under their existing owners. Local conflict fixtures live in `distribution/cli/tests/`.

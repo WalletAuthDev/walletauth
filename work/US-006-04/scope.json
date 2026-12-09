@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "story": "US-006-04",
+  "allowed": [
+    {
+      "path": ".github/workflows/sync-cli.yml",
+      "kind": "file"
+    },
+    {
+      "path": "backlog/US-006-03.md",
+      "kind": "file"
+    },
+    {
+      "path": "backlog/US-006-04.md",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/downstream/ci.yml",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/downstream/publish-coordinated.yml",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/downstream/reconcile-release.yml",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/downstream/skill-ci.yml",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/scripts/build-bundle.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/scripts/pack.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/scripts/promote-skill.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/scripts/reconcile-release.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/scripts/release-audit.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/scripts/release-candidate.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/scripts/standalone-candidate.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/scripts/sync-source.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/scripts/verify.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/standalone/package-lock.json",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/standalone/package.json",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/standalone/tsconfig.json",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/sync-manifest.json",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/tests/distribution.test.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/tests/reconcile-release.test.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/tests/standalone-candidate.test.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/tests/sync-source.test.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "docs/DEVELOPMENT.md",
+      "kind": "file"
+    },
+    {
+      "path": "docs/PROJECT_STRUCTURE.md",
+      "kind": "file"
+    },
+    {
+      "path": "scripts/project-verify.sh",
+      "kind": "file"
+    },
+    {
+      "path": "tests/test_ci.py",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-006-03/evidence.md",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-006-04/evidence.md",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-006-04/plan.md",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-006-04/scope.json",
+      "kind": "file"
+    }
+  ]
+}

@@ -1,10 +1,10 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { auditDependencies, sbom } from './release-audit.mjs';
 import { inspectCandidate, sourceRepository, signerWorkflow, packageName } from '../downstream/release.mjs';
 
 const packageRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -41,62 +41,6 @@ function inspectTarball(tarball, source, version) {
   return { bundle, compatibility };
 }
 
-async function auditDependencies(dependencies) {
-  const directory = await mkdtemp(join(tmpdir(), 'walletauth-cli-audit-'));
-  try {
-    const entries = {};
-    for (const { name, version, resolved, integrity } of dependencies) {
-      if (Object.hasOwn(entries, 'node_modules/' + name)) throw new Error('Multiple bundled versions of ' + name);
-      entries['node_modules/' + name] = { version, resolved, integrity };
-    }
-    const root = {
-      name: 'walletauth-cli-audit', version: '0.0.0',
-      dependencies: Object.fromEntries(dependencies.map(({ name, version }) => [name, version])),
-    };
-    await Promise.all([
-      writeFile(join(directory, 'package.json'), pretty(root)),
-      writeFile(join(directory, 'package-lock.json'), pretty({
-        ...root, lockfileVersion: 3, requires: true, packages: { '': root, ...entries },
-      })),
-    ]);
-    const result = spawnSync('npm', ['audit', '--package-lock-only', '--ignore-scripts', '--audit-level=high',
-      '--json', '--registry=https://registry.npmjs.org/'], { cwd: directory, encoding: 'utf8', timeout: 60000 });
-    const report = JSON.parse(result.stdout || '{}');
-    if (result.status !== 0 || report.metadata?.vulnerabilities?.high !== 0 ||
-        report.metadata?.vulnerabilities?.critical !== 0) {
-      throw new Error('Bundled dependency audit failed or reported a high or critical vulnerability.');
-    }
-    return report;
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-}
-
-function sbom(bundle, version, digest) {
-  const packages = bundle.dependencies.map(({ name, version: dependencyVersion, resolved, license }, index) => ({
-    SPDXID: 'SPDXRef-Dependency-' + index,
-    name, versionInfo: dependencyVersion, downloadLocation: resolved,
-    licenseConcluded: license, licenseDeclared: license, filesAnalyzed: false, copyrightText: 'NOASSERTION',
-    externalRefs: [{ referenceCategory: 'PACKAGE-MANAGER', referenceType: 'purl',
-      referenceLocator: 'pkg:npm/' + name.replace('@', '%40') + '@' + dependencyVersion }],
-  }));
-  return {
-    spdxVersion: 'SPDX-2.3', dataLicense: 'CC0-1.0', SPDXID: 'SPDXRef-DOCUMENT',
-    name: 'WalletAuth CLI ' + version,
-    documentNamespace: 'https://github.com/' + sourceRepository + '/sbom/sha256/' + digest,
-    creationInfo: { created: new Date().toISOString(), creators: ['Tool: WalletAuth CLI candidate builder'] },
-    documentDescribes: ['SPDXRef-WalletAuth'],
-    packages: [{
-      SPDXID: 'SPDXRef-WalletAuth', name: packageName, versionInfo: version, downloadLocation: 'NOASSERTION',
-      licenseConcluded: 'MIT', licenseDeclared: 'MIT', filesAnalyzed: false, copyrightText: 'NOASSERTION',
-      checksums: [{ algorithm: 'SHA256', checksumValue: digest }],
-    }, ...packages],
-    relationships: packages.map(({ SPDXID }) => ({
-      spdxElementId: 'SPDXRef-WalletAuth', relatedSpdxElement: SPDXID, relationshipType: 'DEPENDS_ON',
-    })),
-  };
-}
-
 async function prepare(directory, selection) {
   requireSelection(selection);
   const { source, version, run } = selection;
@@ -114,7 +58,7 @@ async function prepare(directory, selection) {
     const notice = execFileSync('tar', ['-xOzf', packed.tarball, 'package/LICENSE',
       'package/bundle/LICENSE', 'package/bundle/third-party.txt']);
     await Promise.all([
-      writeFile(join(directory, 'sbom.spdx.json'), pretty(sbom(bundle, version, packed.sha256))),
+      writeFile(join(directory, 'sbom.spdx.json'), pretty(sbom(bundle, version, packed.sha256, { sourceRepository, packageName }))),
       writeFile(join(directory, 'security.json'), pretty({ credentialScan: 'pass', audit: report })),
       writeFile(join(directory, 'license.txt'), notice),
     ]);

@@ -1,0 +1,86 @@
+# Verification evidence — US-006-04
+
+Status: PASS
+
+## Context and provenance
+
+- The maintainer authorized staging of the reviewed local bootstrap tarball, including npm's first-package placeholder. The hosted release workflow and final release approvals are separate.
+- The maintainer supplied the authenticated output of `npm stage list walletauth-cli`. The stage receipt below records that observation.
+- The cloud session verified the reviewed tarball against `checksums.sha256` and recomputed SHA-1. It matches the shasum in the maintainer's receipt. The local tarball was built from commit `0244a5df00550d50c4579976b98029d87e91dc41`.
+- Public `npm owner ls walletauth-cli` verified `walletauthdev` as owner. Public `npm view walletauth-cli versions dist-tags --json` listed only `0.0.0-stage`, which also held the `latest` dist-tag.
+- GitHub repository inspection verified `WalletAuthDev/walletauth`, `WalletAuthDev/cli`, and `WalletAuthDev/skills`. The existing downstream `publish.yml` handles GitHub release publication. npm staging for US-006-04 and its stage-only Trusted Publisher configuration are pending.
+- The maintainer supplied GitHub App slug `walletauth-release-sync` and App ID `6132462`. The cloud GitHub connector received HTTP 404 from the App lookup. Its installation list exposed only the Codex connector. The maintainer confirmed that the private App is installed on only `WalletAuthDev/cli` and `WalletAuthDev/skills`. Installation-token permission checks in the hosted workflows remain pending.
+
+## First npm stage receipt
+
+```json
+{
+  "stageId": "32336cc8-9364-4573-9359-149cb32db698",
+  "package": "walletauth-cli",
+  "version": "0.1.0",
+  "status": "staged",
+  "tag": "latest",
+  "access": "public",
+  "stagedAt": "2026-12-08T15:01:13.257Z",
+  "stagedBy": "walletauthdev",
+  "sha1": "aa5f97a2ac0418d39d44021e1fec30ed76221415",
+  "reviewedTarballSha256": "88846365ed5e74f4116a72af5e0400ce90596178ef6f508385748783a3cc9e8b",
+  "receiptSource": "Maintainer-supplied authenticated npm stage list output"
+}
+```
+
+## Acceptance matrix
+
+| AC ID | Result |
+|---|---|
+| AC-0801 | The registry identifies the unscoped package and confirms maintainer ownership. |
+| AC-0808 | Recorded the first stage and matched the receipt's shasum to the reviewed bytes locally. Automated staging evidence remains pending. |
+| AC-0811 | The only public version observed was npm's placeholder. Version 0.1.0 remains staged in the maintainer's receipt. |
+| AC-0813 | First-package ownership verified. Stage-only Trusted Publishing configuration and live verification remain pending. |
+
+## Known limitations
+
+- The cloud session has no authenticated npm session and relied on the maintainer's receipt for stage status.
+- The bootstrap artifact has no hosted attestation. The stage does not establish release-candidate publication readiness or engineering acceptance.
+- The session's GitHub integration did not expose the dedicated release GitHub App configuration. GitHub returned HTTP 403 when listing Actions variables and secrets. Confirm the app and its authorized installation scope before live cross-repository validation.
+
+## Verification
+
+- The manifest-based synchronization tests passed on Node.js 22.23.5. They cover allowlisted committed bytes, preservation of downstream files, unchanged retries, authorized deletion, stale inputs, unmanaged collisions, symlinks and credential-like material.
+- A disposable clone of `WalletAuthDev/cli` at `fb12c8294426262a2c177fa9b36651adbcccd8a0` received the snapshot from `a0e7885`. The second synchronization found no changes. Its existing workflows, README and license had no diff. Independent `npm ci`, lint, type checking, build and the three installed packaging tests passed. Offline npm exec reported version 0.1.0.
+- The synchronized source from `d1d919e` generated a local candidate in downstream fixture commit `d97eaaade5a4157e9bc7c6c6cf1404def528849f`. The tarball SHA-256 was `2c22577db53f42b11fa45397c31fedbab9d71399fd019f9ae2f06bb2a89fab31`. The local run selector was a fixture. Candidate and SBOM verification passed, a modified security report was rejected, and all 14 installed CLI compatibility tests passed against the exact tarball. This artifact is separate from the npm ownership bootstrap tarball.
+- The 44 Python harness tests, eight synchronization/candidate tests and actionlint for the upstream synchronization and both downstream workflow templates passed. Existing dependency baselines and the complete declared scope check passed. The full product suite was not rerun after implementation in this checkpoint.
+
+## Public npm bootstrap publication
+
+- The maintainer reported approving the npm stage. The registry shows `walletauth-cli@0.1.0` published at `2026-12-09T12:35:31.987Z` and tagged `latest`. The earlier `0.0.0-stage` placeholder still exists.
+- The downloaded npm tarball matched the reviewed local bootstrap file byte-for-byte. SHA-256 was `88846365ed5e74f4116a72af5e0400ce90596178ef6f508385748783a3cc9e8b`. A clean, version-pinned registry install with lifecycle scripts disabled matched the extracted tarball. `walletauth --version` returned `0.1.0` without creating wallet state.
+- The npm registry metadata has a registry signature but no build provenance attestation for `0.1.0`. GitHub reported no CLI releases, and the Skill catalog advertised no Git refs. This is npm-only bootstrap publication. The coordinated release has not met its provenance, GitHub, or Skill criteria.
+- The already published `walletauth-cli@0.1.0` cannot be replaced with the bytes of a hosted build. Prepare any coordinated release at a new version and retain this record of the partial publication.
+
+## Remaining delivery work
+
+The coordinated reconciliation and Skill promotion templates are implemented locally. Hosted workflow installation, protected environments, stage-only Trusted Publishing, initial Skill catalog setup, and live checks remain subject to the review and publication gates. The current downstream repository exposes the original GitHub publication workflow and the existing `release` environment. It does not yet expose the coordinated workflows or their staging environment. No remotely hosted run or registry mutation was requested during this local rehearsal.
+
+
+## Coordinated 0.1.1 local rehearsal and review
+
+- Reviewed implementation revision `1a3e6afccc8085586f722dda7d4c768f2df42399`. Full `bash scripts/verify.sh` exited 0 on clean revision `0a201f949b500dc5b1dc2185e4a3a109edc6053f` with the existing cloud configuration for system Chromium. It passed 44 harness checks, 41 structure fixtures, 379 application tests, 91 browser tests, 14 synchronization and reconciliation tests, eight existing packaging checks, and 14 installed CLI regressions. The clean-run log is `/tmp/walletauth-us00604-clean.gQdpVR`. The final change separates scheduled reconciliation from staging concurrency and rechecks protected main immediately before publication. Reran all 14 focused fixtures, actionlint on all five workflows, and the complete path-scope check on the final change.
+- The earlier full run on `91b00dd` had one browser timeout in the late-injected wallet retry test. That test passed on the clean run. The intermediate run passed all browser tests but packaging refused to build from a checkout with an ongoing receipt-parser edit. The final clean run completed packaging.
+- Two disposable repositories exercised a separate version-bump commit and a synchronized downstream build. The candidate is `walletauth-cli@0.1.1`, source `5f0a188ad42614221a006573a64a31409bc77ecb`, SHA-256 `33c94ddd0458a4671bbbe58c0e8b6eba8c3ef42aebff4e28d005204d5b950016`. Its local candidate manifest, audit, Skill snapshot, SBOM, checksums, and version-bump patch are under `data/walletauth-verified-release.K8oU4i/`. The run ID is a local fixture value. This candidate has no hosted attestation and was used only for rehearsal.
+- Rebuilt that tarball byte-for-byte. Frozen install, lint, type checking, candidate checksums, four installed package checks and offline npm exec passed. Installed package tests exercised a fixture URL and verified the public discovery contract. Fourteen WalletGate compatibility tests passed against the first 0.1.1 rehearsal, and the final tarball passed the exact upgrade and rollback fixture against the published 0.1.0 bytes. The fixture created and listed an owned application on 0.1.1, read it on 0.1.0, and preserved the wallet identity across reinstalls. A separate independent checkout built and prepared the 0.1.1 candidate with no synchronization record.
+- The pinned npm 11.21.1 staging dry run parsed the expected package and checksum and returned no stage ID. Tested the deployed jq receipt selector with npm's actual JSON shape and a synthetic stage ID. Public npm metadata returned 404 for 0.1.1. The live read-only provenance gate held 0.1.0 for missing build provenance.
+- Simulated GitHub operations demonstrated recovery after a partial draft upload, no duplicate upload on repeat, rejection while npm was pending, and publication of the matching draft only once after a simulated verified npm observation. A second check of protected main prevented the simulated write when the version advanced during npm verification. Unit fixtures covered mismatched bytes, missing or mismatched provenance, replaced release assets, stale tags, catalog conflicts, and idempotent Skill snapshots. Simulated attestations are local evidence only.
+- Public publication and the final cross-channel verification await the genuine hosted candidate. User review approval is required before creating the story PR or requesting CI. The release version bump remains a separate reviewed change after workflow and environment setup.
+
+## Review
+
+Reviewed the complete patch against the declared scope, the phase order in AC8
+through AC11, and the hosted approval constraints. The stage job accepts only
+the attested candidate, never approves npm publication, and records an
+attempt before invoking npm. Reconciliation cannot restage a package.
+Protected GitHub publication requires verified registry provenance and an
+unchanged selected version. Catalog updates scope the App to the Skill
+repository and preserve protected-branch and PR requirements. The local
+candidate passed the packaging and installed checks, but the review does not
+establish live GitHub, npm OIDC or public Skill readiness.

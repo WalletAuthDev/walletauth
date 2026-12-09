@@ -10,6 +10,7 @@ if (!process.argv[2]) throw new Error('Supply the bundle staging directory.');
 const out = resolve(process.argv[2]);
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 const inputs = ['cli', 'distribution/cli', 'skills/walletauth', 'docs/AGENT_CLI_LICENSE.md', 'package.json', 'package-lock.json'];
+inputs.push('.walletauth-sync.json');
 if (git('status', '--porcelain', '--untracked-files=all', '--', ...inputs)) {
   throw new Error('Commit the CLI build inputs before creating an artifact.');
 }
@@ -29,6 +30,7 @@ const { metafile } = await build({
 });
 
 const lock = JSON.parse(await readFile(resolve(root, 'package-lock.json'), 'utf8'));
+const standalone = lock.name === 'walletauth-cli';
 const pkgNames = new Set();
 const outputInputs = Object.values(metafile.outputs).flatMap(output => Object.entries(output.inputs));
 for (const [input, { bytesInOutput }] of outputInputs) {
@@ -73,7 +75,7 @@ for (const file of [artifact, 'third-party.txt', 'LICENSE']) {
 }
 const manifest = {
   schema: 1,
-  repository: 'https://github.com/WalletAuthDev/walletauth',
+  repository: standalone ? 'https://github.com/WalletAuthDev/cli' : 'https://github.com/WalletAuthDev/walletauth',
   commit: git('rev-parse', 'HEAD'),
   sourceTree: git('rev-parse', 'HEAD^{tree}'),
   esbuild: esbuildVersion,

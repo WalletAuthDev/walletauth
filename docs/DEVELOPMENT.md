@@ -510,3 +510,94 @@ In the downstream repository, a narrowly scoped read credential for the canonica
 3. The authorized human approves the downstream GitHub release and the matching npm staged package using 2FA. Record both public channel states. The operations can occur separately. Do not announce complete distribution until the independent public installation and lifecycle tests pass.
 
 On an ambiguous outcome, inspect GitHub's release state and the maintainer's npm staging list before retrying. The read-only `status` mode in `distribution/cli/downstream/release.mjs` compares the available public channel bytes or state to the reviewed candidate. It takes the same source, version, run and digest arguments as the workflow, plus `--target` for the original downstream revision. Treat a channel absent from the public registry as unavailable, even if a maintainer can see it staged. Retry only the incomplete operation with the original run and reviewed bytes. Preserve the incomplete state and report a conflict if the published digest differs or the reviewed artifact is unavailable.
+
+### Coordinated CLI repository workflow setup (US-006-04)
+
+The upstream synchronization workflow reads committed files selected by
+`distribution/cli/sync-manifest.json`. It preserves the CLI repository's
+workflows, README, license, and governance. A conflicting downstream edit or
+stale candidate requires reconciliation before another synchronization. The
+App has no branch-protection bypass.
+
+After review of the upstream workflow, configure the `cli-sync` environment in
+`WalletAuthDev/walletauth` for deployments from protected `main` only. Add
+`WALLETAUTH_SYNC_APP_ID` as a variable and the App PEM as the
+`WALLETAUTH_SYNC_APP_PRIVATE_KEY` environment secret. The App is installed on
+only `WalletAuthDev/cli` and `WalletAuthDev/skills`. The synchronization
+workflow requests a short-lived token only for `WalletAuthDev/cli`, with
+Contents and Pull requests permissions. To rotate the key, update the protected
+environment secret with a new key, verify an authorized run, then revoke the
+old key in the App settings. To revoke access during an incident, suspend the
+installation and revoke the affected key.
+
+Install the separately reviewed `distribution/cli/downstream/ci.yml` and
+`distribution/cli/downstream/publish-coordinated.yml` templates in the CLI
+repository's `.github/workflows/` directory. Keep local `node_modules/` and
+`dist/` entries in its downstream-owned ignore file. Require the
+`WalletAuth CLI verification` check and require branches to be up to date
+before merging under `main` protection. Set the `npm-staging` environment to
+protected `main` with the designated maintainer reviewer. The stage-only npm
+Trusted Publisher for `walletauth-cli` must bind to that environment and
+`publish-coordinated.yml` in `WalletAuthDev/cli`. Verify the exact hosted
+permissions and reviewer configuration before the first coordinated version
+change.
+
+The workflow prepares a candidate after a stable version increase. It verifies
+the selected package in an isolated prefix, runs the packaged CLI against the
+pinned test-server source, and attests the exact tarball and candidate manifest.
+The protected staging job verifies both attestations before requesting OIDC
+staging. A failed or ambiguous upload can leave a pending stage. Check the
+registry and authenticated stage list before recovery. Rerunning the same run
+does not issue another staging request. The first local ownership bootstrap
+stage for `0.1.0` remains separate from the hosted release flow.
+
+### Recover or complete a coordinated release
+
+Install the reviewed `distribution/cli/downstream/reconcile-release.yml`
+template in the CLI repository as `.github/workflows/reconcile-release.yml`.
+Keep its GitHub publication job in the existing protected `release`
+environment. Initialize the empty Skill catalog through its owner-reviewed
+bootstrap, then install `distribution/cli/downstream/skill-ci.yml` as a
+catalog-owned workflow. Require `WalletAuth Skill verification` and an
+up-to-date branch before auto-merge. Catalog CI starts on the first pull request
+containing a Skill publication record. The CLI repository's `skill-promotion`
+environment holds `WALLETAUTH_SYNC_APP_ID` and the protected
+`WALLETAUTH_SYNC_APP_PRIVATE_KEY` secret. It may mint a token only for
+`WalletAuthDev/skills`. Keep the environment restricted to protected main.
+
+The staging workflow prepares a GitHub draft before uploading to npm. For
+recovery, manually dispatch reconciliation with the exact original staging run
+ID, or let the schedule inspect a retained run. A missing public npm version
+leaves the draft pending. Once a version is public, the reconciliation job
+checks its tarball and a cryptographically verified npm provenance statement
+for the expected workflow, source revision and run. It leaves a mismatched
+package, an unexpected latest tag or substituted GitHub assets for maintainer
+review. Recovery never stages or repackages the candidate.
+
+After npm verification and protected approval, the workflow publishes the
+matching GitHub draft. It verifies the public artifacts and exercises all four
+CLI installation methods in isolated directories. The catalog job uses the
+original tarball's Skill files in a separate pull request. If a catalog PR is
+waiting for required checks or review, leave the matching public CLI release
+in place and resume on the next reconciliation run. The run artifacts record
+npm, GitHub, installation and catalog observations. Resolve an incomplete
+release while the original assets and receipts are retained.
+
+The first locally built `walletauth-cli@0.1.0` was published as an npm-only
+bootstrap and has no npm build provenance. Its published bytes are immutable.
+Use a new coordinated version after hosted setup and review. Apply the same
+version to the package manifest, package lock, compatibility record and
+canonical Skill metadata, and submit the version bump as a separate reviewed
+upstream PR after the initial synchronization and reviewed workflow setup.
+
+For a future separately approved ownership transfer, first resolve open sync
+PRs and stop upstream synchronization. The CLI repository then owns the
+version, deterministic sources and Skill files directly. In the reviewed
+transfer PR, remove the synchronization record and pin a reviewed server
+fixture SHA as `WALLETAUTH_COMPATIBILITY_SOURCE` in the CLI repository. Release
+workflows stay in the CLI repository. Remove the former upstream environment
+secret and obsolete write access to the CLI repository while retaining the
+catalog-specific installation. Verify independent install, lint, build, tests
+and candidate preparation in an isolated checkout before switching ownership.
+The CLI package, executable and Trusted Publisher binding stay in the same
+repository. No production transfer is part of US-006-04.

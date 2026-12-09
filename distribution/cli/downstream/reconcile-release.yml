@@ -1,0 +1,225 @@
+name: Reconcile coordinated WalletAuth release
+on: {"schedule":[{"cron":"23 * * * *"}],"workflow_dispatch":{"inputs":{"run":{"description":"Exact coordinated staging run ID","required":true,"type":"string"}}}}
+permissions: {}
+concurrency:
+  group: walletauth-release-reconciliation
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    if: github.repository == 'WalletAuthDev/cli' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      attestations: read
+      actions: read
+      contents: read
+    outputs:
+      selected: ${{ steps.select.outputs.selected }}
+      run: ${{ steps.select.outputs.run }}
+      source: ${{ steps.select.outputs.source }}
+      version: ${{ steps.result.outputs.version }}
+      digest: ${{ steps.result.outputs.digest }}
+      npm: ${{ steps.result.outputs.npm }}
+      github: ${{ steps.result.outputs.github }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22.23.3'
+          package-manager-cache: false
+      - name: Select a first-attempt staging run and its original artifacts
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_RUN: ${{ inputs.run }}
+        run: |
+          set -euo pipefail
+          repository=WalletAuthDev/cli
+          run="$REQUESTED_RUN"
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            runs=$(gh api "repos/$repository/actions/workflows/publish-coordinated.yml/runs?branch=main&event=push&per_page=25" \
+              --jq '.workflow_runs[] | select(.run_attempt == 1 and .status == "completed") | .id')
+            while read -r id; do
+              [[ "$id" =~ ^[1-9][0-9]*$ ]] || continue
+              artifacts=$(gh api "repos/$repository/actions/runs/$id/artifacts")
+              if jq -e 'any(.artifacts[]; .name == "stage-receipt" and .expired == false)' <<<"$artifacts" >/dev/null; then
+                run="$id"
+                break
+              fi
+            done <<<"$runs"
+            if [[ -z "$run" ]]; then
+              echo 'No retained staging receipt was found in the recent workflow runs.'
+              exit 0
+            fi
+          fi
+
+          [[ "$run" =~ ^[1-9][0-9]*$ ]]
+          view=$(gh api "repos/$repository/actions/runs/$run")
+          source=$(jq -er 'select(.head_branch == "main" and .event == "push" and .run_attempt == 1 and
+            .status == "completed" and .path == ".github/workflows/publish-coordinated.yml") | .head_sha' <<<"$view")
+          [[ "$source" =~ ^[a-f0-9]{40}$ ]]
+          gh run download "$run" --repo "$repository" --name coordinated-candidate --dir selected/candidate
+          gh run download "$run" --repo "$repository" --name stage-receipt --dir selected/receipt
+          printf 'selected=true\nrun=%s\nsource=%s\n' "$run" "$source" >>"$GITHUB_OUTPUT"
+      - if: steps.select.outputs.selected == 'true'
+        run: npm install --global --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/ npm@11.21.1
+      - name: Verify npm and inspect the matching protected release
+        id: result
+        if: steps.select.outputs.selected == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ steps.select.outputs.run }}
+          SOURCE: ${{ steps.select.outputs.source }}
+        run: |
+          set -euo pipefail
+          version=$(jq -er .version selected/candidate/candidate.json)
+          digest=$(jq -er --arg file "walletauth-cli-$version.tgz" '.files[$file]' selected/candidate/candidate.json)
+          node distribution/cli/scripts/reconcile-release.mjs status selected/candidate \
+            --source "$SOURCE" --version "$version" --run "$RUN" --hash "$digest" \
+            --receipt selected/receipt/stage-receipt.json | tee reconcile-status.json
+          jq -r --arg version "$version" '"version=" + $version, "digest=" + .digest, "npm=" + .npm, "github=" + .github' \
+            reconcile-status.json >>"$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: steps.result.outcome == 'success'
+        with:
+          name: reconcile-status
+          path: reconcile-status.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: steps.result.outcome == 'success' && steps.result.outputs.npm == 'verified'
+        with:
+          name: reviewed-reconcile-inputs
+          path: selected
+          if-no-files-found: error
+
+  publish:
+    if: needs.inspect.outputs.npm == 'verified' && needs.inspect.outputs.github == 'draft'
+    needs: inspect
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      attestations: read
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22.23.3'
+          package-manager-cache: false
+      - run: npm install --global --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/ npm@11.21.1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: reviewed-reconcile-inputs
+          path: selected
+      - name: Publish the matching GitHub draft after protected approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ needs.inspect.outputs.source }}
+          VERSION: ${{ needs.inspect.outputs.version }}
+          RUN: ${{ needs.inspect.outputs.run }}
+          DIGEST: ${{ needs.inspect.outputs.digest }}
+        run: |
+          node distribution/cli/scripts/reconcile-release.mjs publish selected/candidate \
+            --source "$SOURCE" --version "$VERSION" --run "$RUN" --hash "$DIGEST" \
+            --receipt selected/receipt/stage-receipt.json
+
+  catalog:
+    if: always() && needs.inspect.result == 'success' && needs.inspect.outputs.npm == 'verified' && (needs.inspect.outputs.github == 'public' || needs.publish.result == 'success')
+    needs: [inspect, publish]
+    runs-on: ubuntu-24.04
+    environment: skill-promotion
+    permissions:
+      attestations: read
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: WalletAuthDev/skills
+          ref: main
+          path: catalog
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22.23.3'
+          package-manager-cache: false
+      - run: npm install --global --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/ npm@11.21.1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: reviewed-reconcile-inputs
+          path: selected
+      - name: Verify the public CLI channels and prepare the exact Skill snapshot
+        id: snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ needs.inspect.outputs.source }}
+          VERSION: ${{ needs.inspect.outputs.version }}
+          RUN: ${{ needs.inspect.outputs.run }}
+          DIGEST: ${{ needs.inspect.outputs.digest }}
+        run: |
+          set -euo pipefail
+          node distribution/cli/scripts/promote-skill.mjs selected/candidate catalog \
+            --source "$SOURCE" --version "$VERSION" --run "$RUN" --hash "$DIGEST" \
+            --receipt selected/receipt/stage-receipt.json | tee catalog-status.json
+          jq -r '"changed=" + (.changed | tostring)' catalog-status.json >>"$GITHUB_OUTPUT"
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        id: token
+        if: steps.snapshot.outputs.changed == 'true'
+        with:
+          app-id: ${{ vars.WALLETAUTH_SYNC_APP_ID }}
+          private-key: ${{ secrets.WALLETAUTH_SYNC_APP_PRIVATE_KEY }}
+          owner: WalletAuthDev
+          repositories: skills
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Open or reuse the catalog pull request
+        if: steps.snapshot.outputs.changed == 'true'
+        working-directory: catalog
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          VERSION: ${{ needs.inspect.outputs.version }}
+        run: |
+          set -euo pipefail
+          repository=WalletAuthDev/skills
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          branch="walletauth-skill/v$VERSION"
+          base=$(git rev-parse HEAD)
+          test "$base" = "$(git ls-remote origin refs/heads/main | cut -f1)"
+          git add -- skills/walletauth skills/walletauth-release.json
+          tree=$(git write-tree)
+          remote=$(git ls-remote origin "refs/heads/$branch" | cut -f1)
+          if [[ -n "$remote" ]]; then
+            git fetch --no-tags origin "refs/heads/$branch"
+            test "$remote" = "$(git rev-parse FETCH_HEAD)"
+            test "$base" = "$(git rev-parse FETCH_HEAD^)"
+            test "$tree" = "$(git rev-parse 'FETCH_HEAD^{tree}')"
+          else
+            git -c user.name='WalletAuth Release Sync' -c user.email='walletauth-release-sync[bot]@users.noreply.github.com' \
+              commit -m "Promote WalletAuth Skill $VERSION"
+            git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin "HEAD:refs/heads/$branch"
+            remote=$(git rev-parse HEAD)
+          fi
+          pr=$(gh pr list --repo "$repository" --base main --head "$branch" --state open --json number --jq '.[0].number // empty')
+          if [[ -z "$pr" ]]; then
+            pr=$(gh pr create --repo "$repository" --base main --head "$branch" \
+              --title "Promote WalletAuth Skill $VERSION" --body 'Promote the verified coordinated CLI release Skill snapshot.')
+          fi
+          test "$remote" = "$(gh pr view "$pr" --repo "$repository" --json headRefOid --jq .headRefOid)"
+          if gh api "repos/$repository/branches/main" |
+              jq -e '.protected and .protection.required_status_checks.strict and
+                ((.protection.required_status_checks.contexts // []) | index("WalletAuth Skill verification") != null)' >/dev/null; then
+            gh pr merge "$pr" --repo "$repository" --auto --merge --match-head-commit "$remote"
+          else
+            echo 'Required Skill protection was not verified. The pull request awaits manual review.'
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: catalog-status
+          path: catalog-status.json
+          if-no-files-found: error

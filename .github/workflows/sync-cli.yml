@@ -1,0 +1,95 @@
+name: Synchronize WalletAuth CLI
+on: {"push":{"branches":["main"],"paths":[".github/workflows/sync-cli.yml","cli/**","skills/walletauth/**","distribution/cli/**","docs/AGENT_CLI_LICENSE.md","package.json","package-lock.json","backend/**"]},"workflow_dispatch":{}}
+permissions: {}
+concurrency:
+  group: walletauth-cli-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'WalletAuthDev/walletauth' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: cli-sync
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: upstream
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: WalletAuthDev/cli
+          ref: main
+          path: downstream
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22.23.3'
+          package-manager-cache: false
+      - name: Prepare and validate the synchronization diff
+        id: snapshot
+        run: |
+          set -euo pipefail
+          latest=$(git -C upstream ls-remote origin refs/heads/main | cut -f1)
+          test "$latest" = "$GITHUB_SHA"
+          result=$(node upstream/distribution/cli/scripts/sync-source.mjs upstream downstream "$GITHUB_SHA")
+          jq -r '"changed=" + (.changed | tostring)' <<<"$result" >>"$GITHUB_OUTPUT"
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        id: token
+        if: steps.snapshot.outputs.changed == 'true'
+        with:
+          app-id: ${{ vars.WALLETAUTH_SYNC_APP_ID }}
+          private-key: ${{ secrets.WALLETAUTH_SYNC_APP_PRIVATE_KEY }}
+          owner: WalletAuthDev
+          repositories: cli
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Open or resume the exact sync pull request
+        if: steps.snapshot.outputs.changed == 'true'
+        working-directory: downstream
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        run: |
+          set -euo pipefail
+          repository=WalletAuthDev/cli
+          branch="walletauth-sync/$GITHUB_SHA"
+          base=$(git rev-parse HEAD)
+          test "$base" = "$(git ls-remote origin refs/heads/main | cut -f1)"
+          git add -A
+          tree=$(git write-tree)
+          remote=$(git ls-remote origin "refs/heads/$branch" | cut -f1)
+
+          if [[ -n "$remote" ]]; then
+            git fetch --no-tags origin "refs/heads/$branch"
+            test "$remote" = "$(git rev-parse FETCH_HEAD)"
+            test "$base" = "$(git rev-parse FETCH_HEAD^)"
+            test "$tree" = "$(git rev-parse 'FETCH_HEAD^{tree}')"
+          fi
+
+          open=$(gh pr list --repo "$repository" --base main --state open --limit 100 --json number,headRefName,headRefOid)
+          if jq -e --arg branch "$branch" 'any(.[]; (.headRefName | startswith("walletauth-sync/")) and .headRefName != $branch)' <<<"$open" >/dev/null; then
+            echo "::error::An earlier synchronization pull request is open. Reconcile it before starting another."
+            exit 1
+          fi
+          pr=$(jq -r --arg branch "$branch" '.[] | select(.headRefName == $branch) | .number' <<<"$open")
+          if [[ -z "$remote" ]]; then
+            git -c user.name='WalletAuth Release Sync' -c user.email='walletauth-release-sync[bot]@users.noreply.github.com' \
+              commit -m "Synchronize WalletAuth CLI from $GITHUB_SHA"
+            git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin "HEAD:refs/heads/$branch"
+            remote=$(git rev-parse HEAD)
+          fi
+          if [[ -z "$pr" ]]; then
+            pr=$(gh pr create --repo "$repository" --base main --head "$branch" \
+              --title 'Synchronize WalletAuth CLI source' --body "Upstream commit: $GITHUB_SHA. Managed digests are in .walletauth-sync.json.")
+          fi
+          test "$remote" = "$(gh pr view "$pr" --repo "$repository" --json headRefOid --jq .headRefOid)"
+
+          if gh api "repos/$repository/branches/main" |
+              jq -e '.protected and .protection.required_status_checks.strict and
+                ((.protection.required_status_checks.contexts // []) | index("WalletAuth CLI verification") != null)' >/dev/null; then
+            gh pr merge "$pr" --repo "$repository" --auto --merge --match-head-commit "$remote"
+          else
+            echo 'Required CLI branch protection was not verified. The pull request awaits manual review.'
+          fi

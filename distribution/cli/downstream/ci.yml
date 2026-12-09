@@ -1,0 +1,41 @@
+name: WalletAuth CLI checks
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: WalletAuth CLI verification
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22.23.3'
+          package-manager-cache: false
+      - name: Install from the independent lockfile
+        id: install
+        run: node scripts/check-lockfile.mjs && npm ci --no-audit --no-fund
+      - name: Validate source and installed package
+        id: verify
+        run: npm run lint && npm run typecheck && npm test
+      - name: Write validation result
+        if: always()
+        env:
+          INSTALL_OUTCOME: ${{ steps.install.outcome }}
+          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+        run: |
+          jq -n --arg revision "$GITHUB_SHA" --arg install "$INSTALL_OUTCOME" --arg verify "$VERIFY_OUTCOME" \
+            '{revision: $revision, install: $install, verify: $verify}' > cli-checks.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: cli-checks
+          path: cli-checks.json
+          if-no-files-found: error
