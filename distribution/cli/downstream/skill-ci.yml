@@ -1,0 +1,45 @@
+name: WalletAuth Skill catalog checks
+on: {"pull_request":{"branches":["main"]},"push":{"branches":["main"]}}
+permissions: {}
+
+jobs:
+  verify:
+    if: github.repository == 'WalletAuthDev/skills'
+    name: WalletAuth Skill verification
+    runs-on: ubuntu-24.04
+    permissions:
+      attestations: read
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Match the Skill to the verified CLI release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          record=skills/walletauth-release.json
+          version=$(jq -er '.version | select(test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"))' "$record")
+          source=$(jq -er '.source | select(test("^[a-f0-9]{40}$"))' "$record")
+          digest=$(jq -er '.tarballSha256 | select(test("^[a-f0-9]{64}$"))' "$record")
+          jq -e --arg tag "v$version" '.schema == 1 and .repository == "WalletAuthDev/cli" and .release == $tag and
+            (.files | keys == ["LICENSE","SKILL.md","references/workflow.md"])' "$record" >/dev/null
+          gh release view "v$version" --repo WalletAuthDev/cli --json isDraft,isPrerelease |
+            jq -e '(.isDraft or .isPrerelease) | not' >/dev/null
+          target=$(mktemp -d)
+          tarball="walletauth-cli-$version.tgz"
+          gh release download "v$version" --repo WalletAuthDev/cli --dir "$target" --pattern "$tarball"
+          printf '%s  %s\n' "$digest" "$target/$tarball" | sha256sum --check --strict
+          gh attestation verify "$target/$tarball" --repo WalletAuthDev/cli \
+            --signer-workflow WalletAuthDev/cli/.github/workflows/publish-coordinated.yml \
+            --source-ref refs/heads/main --source-digest "$source" --deny-self-hosted-runners
+          for relative in LICENSE SKILL.md references/workflow.md; do
+            path="skills/walletauth/$relative"
+            test -f "$path" && test ! -L "$path"
+            expected=$(jq -er --arg relative "$relative" '.files[$relative] | select(test("^[a-f0-9]{64}$"))' "$record")
+            printf '%s  %s\n' "$expected" "$path" | sha256sum --check --strict
+            tar -xOzf "$target/$tarball" "package/$path" | cmp - "$path"
+          done
+          test "$(find skills/walletauth -type f -printf '%P\n' | LC_ALL=C sort)" = $'LICENSE\nSKILL.md\nreferences/workflow.md'
+          test -z "$(find skills/walletauth -type l -print)"

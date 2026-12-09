@@ -7,5 +7,5 @@ npm run typecheck
 npm run test
 npm run build
 npm run test:e2e
-node --test distribution/cli/tests/sync-source.test.mjs distribution/cli/tests/standalone-candidate.test.mjs
+node --test distribution/cli/tests/sync-source.test.mjs distribution/cli/tests/standalone-candidate.test.mjs distribution/cli/tests/reconcile-release.test.mjs
 node distribution/cli/scripts/verify.mjs

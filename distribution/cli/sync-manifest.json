@@ -20,6 +20,8 @@
     { "source": "distribution/cli/scripts/standalone-candidate.mjs", "target": "distribution/cli/scripts/standalone-candidate.mjs", "delete": false },
     { "source": "scripts/check-lockfile.mjs", "target": "scripts/check-lockfile.mjs", "delete": false },
     { "source": "distribution/cli/src", "target": "distribution/cli/src", "delete": true },
-    { "source": "distribution/cli/tests/distribution.test.mjs", "target": "distribution/cli/tests/distribution.test.mjs", "delete": false }
+    { "source": "distribution/cli/tests/distribution.test.mjs", "target": "distribution/cli/tests/distribution.test.mjs", "delete": false },
+    { "source": "distribution/cli/scripts/reconcile-release.mjs", "target": "distribution/cli/scripts/reconcile-release.mjs", "delete": false },
+    { "source": "distribution/cli/scripts/promote-skill.mjs", "target": "distribution/cli/scripts/promote-skill.mjs", "delete": false }
   ]
 }

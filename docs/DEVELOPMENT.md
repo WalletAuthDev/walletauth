@@ -550,3 +550,42 @@ staging. A failed or ambiguous upload can leave a pending stage. Check the
 registry and authenticated stage list before recovery. Rerunning the same run
 does not issue another staging request. The first local ownership bootstrap
 stage for `0.1.0` remains separate from the hosted release flow.
+
+### Recover or complete a coordinated release
+
+Install the reviewed `distribution/cli/downstream/reconcile-release.yml`
+template in the CLI repository as `.github/workflows/reconcile-release.yml`.
+Keep its GitHub publication job in the existing protected `release`
+environment. Initialize the empty Skill catalog through its owner-reviewed
+bootstrap, then install `distribution/cli/downstream/skill-ci.yml` as a
+catalog-owned workflow. Require `WalletAuth Skill verification` and an
+up-to-date branch before auto-merge. Catalog CI starts on the first pull request
+containing a Skill publication record. The CLI repository's `skill-promotion`
+environment holds `WALLETAUTH_SYNC_APP_ID` and the protected
+`WALLETAUTH_SYNC_APP_PRIVATE_KEY` secret. It may mint a token only for
+`WalletAuthDev/skills`. Keep the environment restricted to protected main.
+
+The staging workflow prepares a GitHub draft before uploading to npm. For
+recovery, manually dispatch reconciliation with the exact original staging run
+ID, or let the schedule inspect a retained run. A missing public npm version
+leaves the draft pending. Once a version is public, the reconciliation job
+checks its tarball and a cryptographically verified npm provenance statement
+for the expected workflow, source revision and run. It leaves a mismatched
+package, an unexpected latest tag or substituted GitHub assets for maintainer
+review. Recovery never stages or repackages the candidate.
+
+After npm verification and protected approval, the workflow publishes the
+matching GitHub draft. It verifies the public artifacts and exercises all four
+CLI installation methods in isolated directories. The catalog job uses the
+original tarball's Skill files in a separate pull request. If a catalog PR is
+waiting for required checks or review, leave the matching public CLI release
+in place and resume on the next reconciliation run. The run artifacts record
+npm, GitHub, installation and catalog observations. Resolve an incomplete
+release while the original assets and receipts are retained.
+
+The first locally built `walletauth-cli@0.1.0` was published as an npm-only
+bootstrap and has no npm build provenance. Its published bytes are immutable.
+Use a new coordinated version after hosted setup and review. Apply the same
+version to the package manifest, package lock, compatibility record and
+canonical Skill metadata, and submit the version bump as a separate reviewed
+upstream PR after the initial synchronization and reviewed workflow setup.

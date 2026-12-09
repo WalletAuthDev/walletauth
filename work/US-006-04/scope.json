@@ -23,11 +23,27 @@
       "kind": "file"
     },
     {
+      "path": "distribution/cli/downstream/reconcile-release.yml",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/downstream/skill-ci.yml",
+      "kind": "file"
+    },
+    {
       "path": "distribution/cli/scripts/build-bundle.mjs",
       "kind": "file"
     },
     {
       "path": "distribution/cli/scripts/pack.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/scripts/promote-skill.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/scripts/reconcile-release.mjs",
       "kind": "file"
     },
     {
@@ -68,6 +84,10 @@
     },
     {
       "path": "distribution/cli/tests/distribution.test.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/tests/reconcile-release.test.mjs",
       "kind": "file"
     },
     {

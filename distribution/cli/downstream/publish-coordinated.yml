@@ -119,12 +119,40 @@ jobs:
             candidate/*.tgz
             candidate/candidate.json
 
+  draft:
+    needs: [build, attest]
+    runs-on: ubuntu-24.04
+    permissions:
+      attestations: read
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22.23.3'
+          package-manager-cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: coordinated-candidate
+          path: candidate
+      - name: Preserve the validated artifact as a GitHub draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          node distribution/cli/scripts/reconcile-release.mjs draft candidate \
+            --source "$GITHUB_SHA" --version "$VERSION" --run "$GITHUB_RUN_ID" --hash "$DIGEST"
+
   stage:
     if: github.run_attempt == 1 && github.repository == 'WalletAuthDev/cli' && github.ref == 'refs/heads/main'
-    needs: [build, attest]
+    needs: [build, draft]
     runs-on: ubuntu-24.04
     environment: npm-staging
     permissions:
+      attestations: read
       contents: read
       id-token: write
     steps:

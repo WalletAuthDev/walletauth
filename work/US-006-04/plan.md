@@ -52,3 +52,11 @@ The maintainer confirmed the private App installation on `WalletAuthDev/cli` and
 - Extract the existing audit/SBOM logic into a shared packaging module. The standalone candidate captures one downstream commit, the synchronized source, the canonical Skill contents and the reviewed package digests.
 - Add a downstream `publish-coordinated.yml` template with version-bump preparation, candidate checks, a separate attestation job and a protected stage-only job. Its name is distinct from the historical downstream artifact publication workflow. Staging pins the exact run and tarball and records the result separately.
 - Document the reviewed workflow inputs and GitHub environment setup in `docs/DEVELOPMENT.md`. No private keys belong in repository files.
+
+## Coordinated publication and recovery paths
+
+- Put candidate reconciliation and catalog snapshot checks in `distribution/cli/scripts/`. They verify exact bytes, independently verified npm provenance, the selected GitHub workflow and protected publish sequencing. Recovery never invokes npm staging or rebuilds a selected candidate.
+- Add the reviewed `reconcile-release.yml` downstream template. Keep the GitHub contents-write job behind the existing `release` environment. Catalog credentials are restricted to `WalletAuthDev/skills`, and a verified catalog snapshot uses a PR.
+- Extend the downstream publish template to preserve an immutable draft before npm staging. Add local fixtures covering partial publication, provenance mismatch, superseded versions, conflicting Skill paths and idempotent reconciliation.
+- Prepare a separate 0.1.1 version change only once the release procedure is locally reviewable. The published 0.1.0 is historical and cannot be staged again.
+- Add the catalog-owned `skill-ci.yml` template to check a proposed snapshot against the exact attested CLI release. It must be installed through catalog bootstrap review before any auto-merge.
