@@ -194,7 +194,9 @@ jobs:
           receipt=$(npm stage publish "./$tarball" --access=public --tag=latest --ignore-scripts \
             --provenance --json --registry=https://registry.npmjs.org/)
           stage_id=$(jq -er --arg version "$VERSION" --arg shasum "$(sha1sum "$tarball" | cut -d' ' -f1)" \
-            'select(.name == "walletauth-cli" and .version == $version and .shasum == $shasum) | .stageId | select(test("^[a-f0-9-]{36}$"))' <<<"$receipt")
+            '(.["walletauth-cli"] // .) |
+              select(.name == "walletauth-cli" and .version == $version and .shasum == $shasum) |
+              .stageId | strings | select(test("^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"))' <<<"$receipt")
           jq --arg stageId "$stage_id" '. + {status: "staged", stageId: $stageId}' stage-receipt.json > confirmed-stage.json
           mv confirmed-stage.json stage-receipt.json
           cat stage-receipt.json

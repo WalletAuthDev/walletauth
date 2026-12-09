@@ -31,6 +31,7 @@ test('downstream workflow verifies immutable bytes and limits release authority 
   assert.match(permissions, /gh attestation verify[\s\S]*--source-digest "\$GITHUB_SHA"[\s\S]*standalone-candidate\.mjs verify[\s\S]*npm stage publish/);
   assert.match(permissions, /unset GH_TOKEN NODE_AUTH_TOKEN NPM_TOKEN/);
   assert.match(permissions, /stage-receipt\.json/);
+  assert.match(permissions, /\(\.\["walletauth-cli"\] \/\/ \.\)/);
   assert.doesNotMatch(source, /npm (?:publish|stage approve|dist-tag)|gh release edit/);
   assert.doesNotMatch(permissions, /contents: write/);
   for (const [, action] of source.matchAll(/uses: (.+)$/gm)) assert.match(action, /@[a-f0-9]{40}(?: |$)/);
