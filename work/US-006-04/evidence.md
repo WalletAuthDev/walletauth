@@ -1,6 +1,6 @@
 # Verification evidence — US-006-04
 
-Status: BOOTSTRAP VERIFIED
+Status: IN_PROGRESS
 
 ## Context and provenance
 
@@ -43,3 +43,14 @@ Status: BOOTSTRAP VERIFIED
 - The cloud session has no authenticated npm session and relied on the maintainer's receipt for stage status.
 - The bootstrap artifact has no hosted attestation. The stage does not establish release-candidate publication readiness or engineering acceptance.
 - The session's GitHub integration did not expose the dedicated release GitHub App configuration. GitHub returned HTTP 403 when listing Actions variables and secrets. Confirm the app and its authorized installation scope before live cross-repository validation.
+
+## Local engineering verification
+
+- The manifest-based synchronization tests passed on Node.js 22.23.5. They cover allowlisted committed bytes, preservation of downstream files, unchanged retries, authorized deletion, stale inputs, unmanaged collisions, symlinks and credential-like material.
+- A disposable clone of `WalletAuthDev/cli` at `fb12c8294426262a2c177fa9b36651adbcccd8a0` received the snapshot from `a0e7885`. The second synchronization found no changes. Its existing workflows, README and license had no diff. Independent `npm ci`, lint, type checking, build and the three installed packaging tests passed. Offline npm exec reported version 0.1.0.
+- The synchronized source from `d1d919e` generated a local candidate in downstream fixture commit `d97eaaade5a4157e9bc7c6c6cf1404def528849f`. The tarball SHA-256 was `2c22577db53f42b11fa45397c31fedbab9d71399fd019f9ae2f06bb2a89fab31`. The local run selector was a fixture. Candidate and SBOM verification passed, a modified security report was rejected, and all 14 installed CLI compatibility tests passed against the exact tarball. This artifact is separate from the npm ownership bootstrap tarball.
+- The 44 Python harness tests, eight synchronization/candidate tests and actionlint for the upstream synchronization and both downstream workflow templates passed. Existing dependency baselines and the complete declared scope check passed. The full product suite was not rerun after implementation in this checkpoint.
+
+## Remaining delivery work
+
+Implement release reconciliation and public Skill promotion. Verify the GitHub release and npm approvals and the public installation paths against a hosted candidate before claiming their acceptance criteria. Hosted workflow installation, protected environments and stage-only Trusted Publishing configuration remain subject to review. No repository was updated remotely and no hosted release or CI run was requested in this checkpoint. The existing bootstrap stage remains pending.

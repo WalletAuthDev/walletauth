@@ -87,7 +87,8 @@ jobs:
           test "$remote" = "$(gh pr view "$pr" --repo "$repository" --json headRefOid --jq .headRefOid)"
 
           if gh api "repos/$repository/branches/main" |
-              jq -e '.protected and ((.protection.required_status_checks.contexts // []) | index("WalletAuth CLI verification") != null)' >/dev/null; then
+              jq -e '.protected and .protection.required_status_checks.strict and
+                ((.protection.required_status_checks.contexts // []) | index("WalletAuth CLI verification") != null)' >/dev/null; then
             gh pr merge "$pr" --repo "$repository" --auto --merge --match-head-commit "$remote"
           else
             echo 'Required CLI branch protection was not verified. The pull request awaits manual review.'

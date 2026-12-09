@@ -79,6 +79,10 @@
       "kind": "file"
     },
     {
+      "path": "docs/DEVELOPMENT.md",
+      "kind": "file"
+    },
+    {
       "path": "docs/PROJECT_STRUCTURE.md",
       "kind": "file"
     },

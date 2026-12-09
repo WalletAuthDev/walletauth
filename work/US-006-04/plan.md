@@ -51,3 +51,4 @@ The maintainer confirmed the private App installation on `WalletAuthDev/cli` and
 
 - Extract the existing audit/SBOM logic into a shared packaging module. The standalone candidate captures one downstream commit, the synchronized source, the canonical Skill contents and the reviewed package digests.
 - Add a downstream `publish-coordinated.yml` template with version-bump preparation, candidate checks, a separate attestation job and a protected stage-only job. Its name is distinct from the historical downstream artifact publication workflow. Staging pins the exact run and tarball and records the result separately.
+- Document the reviewed workflow inputs and GitHub environment setup in `docs/DEVELOPMENT.md`. No private keys belong in repository files.

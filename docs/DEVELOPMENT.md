@@ -510,3 +510,43 @@ In the downstream repository, a narrowly scoped read credential for the canonica
 3. The authorized human approves the downstream GitHub release and the matching npm staged package using 2FA. Record both public channel states. The operations can occur separately. Do not announce complete distribution until the independent public installation and lifecycle tests pass.
 
 On an ambiguous outcome, inspect GitHub's release state and the maintainer's npm staging list before retrying. The read-only `status` mode in `distribution/cli/downstream/release.mjs` compares the available public channel bytes or state to the reviewed candidate. It takes the same source, version, run and digest arguments as the workflow, plus `--target` for the original downstream revision. Treat a channel absent from the public registry as unavailable, even if a maintainer can see it staged. Retry only the incomplete operation with the original run and reviewed bytes. Preserve the incomplete state and report a conflict if the published digest differs or the reviewed artifact is unavailable.
+
+### Coordinated CLI repository workflow setup (US-006-04)
+
+The upstream synchronization workflow reads committed files selected by
+`distribution/cli/sync-manifest.json`. It preserves the CLI repository's
+workflows, README, license, and governance. A conflicting downstream edit or
+stale candidate requires reconciliation before another synchronization. The
+App has no branch-protection bypass.
+
+After review of the upstream workflow, configure the `cli-sync` environment in
+`WalletAuthDev/walletauth` for deployments from protected `main` only. Add
+`WALLETAUTH_SYNC_APP_ID` as a variable and the App PEM as the
+`WALLETAUTH_SYNC_APP_PRIVATE_KEY` environment secret. The App is installed on
+only `WalletAuthDev/cli` and `WalletAuthDev/skills`. The synchronization
+workflow requests a short-lived token only for `WalletAuthDev/cli`, with
+Contents and Pull requests permissions. To rotate the key, update the protected
+environment secret with a new key, verify an authorized run, then revoke the
+old key in the App settings. To revoke access during an incident, suspend the
+installation and revoke the affected key.
+
+Install the separately reviewed `distribution/cli/downstream/ci.yml` and
+`distribution/cli/downstream/publish-coordinated.yml` templates in the CLI
+repository's `.github/workflows/` directory. Keep local `node_modules/` and
+`dist/` entries in its downstream-owned ignore file. Require the
+`WalletAuth CLI verification` check and require branches to be up to date
+before merging under `main` protection. Set the `npm-staging` environment to
+protected `main` with the designated maintainer reviewer. The stage-only npm
+Trusted Publisher for `walletauth-cli` must bind to that environment and
+`publish-coordinated.yml` in `WalletAuthDev/cli`. Verify the exact hosted
+permissions and reviewer configuration before the first coordinated version
+change.
+
+The workflow prepares a candidate after a stable version increase. It verifies
+the selected package in an isolated prefix, runs the packaged CLI against the
+pinned test-server source, and attests the exact tarball and candidate manifest.
+The protected staging job verifies both attestations before requesting OIDC
+staging. A failed or ambiguous upload can leave a pending stage. Check the
+registry and authenticated stage list before recovery. Rerunning the same run
+does not issue another staging request. The first local ownership bootstrap
+stage for `0.1.0` remains separate from the hosted release flow.
