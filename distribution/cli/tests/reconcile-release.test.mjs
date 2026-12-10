@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { prepareGithubDraft, verifyPublishedNpm, releaseState, stageState } from '../scripts/reconcile-release.mjs';
+import { prepareGithubDraft, verifyPublishedNpm, releaseState, stageState, verifyRecoveryHistory } from '../scripts/reconcile-release.mjs';
 import { applySkillSnapshot } from '../scripts/promote-skill.mjs';
 
 const repository = 'https://github.com/WalletAuthDev/cli';
@@ -98,6 +98,47 @@ test('stage receipts are tied to the candidate and an ambiguous stage stays atte
   assert.throws(() => stageState({ ...receipt, status: 'staged', stageId, run: '321' }, manifest), /not bound/);
   assert.throws(() => stageState({ ...receipt, status: 'staged' }, manifest), /not bound/);
   assert.throws(() => stageState({ ...receipt, status: 'staged', stageId: '-'.repeat(36) }, manifest), /not bound/);
+});
+
+test('a recovery receipt keeps the candidate identity and provenance identifies the actual staging execution', async () => {
+  const staging = { event: 'workflow_dispatch', run: '126', source: '2'.repeat(40) };
+  const receipt = { status: 'staged', package: 'walletauth-cli', version: selection.version, run: selection.run,
+    sha256: selection.hash, stageId, staging };
+  assert.equal(stageState(receipt, manifest), 'staged');
+  assert.throws(() => stageState({ ...receipt, staging: { ...staging, run: selection.run } }, manifest), /not bound/);
+  const provenance = statement();
+  provenance.predicate.buildDefinition.internalParameters.github.event_name = staging.event;
+  provenance.predicate.buildDefinition.resolvedDependencies[0].digest.gitCommit = staging.source;
+  provenance.predicate.runDetails.metadata.invocationId = repository + '/actions/runs/126/attempts/1';
+  const options = { fetcher: fetcher(), audit: async () => ({ statement: provenance, identity }) };
+  assert.equal(await verifyPublishedNpm({ ...selection, staging }, options), 'verified');
+  await assert.rejects(verifyPublishedNpm(selection, options), /staging run/);
+  provenance.predicate.runDetails.metadata.invocationId = repository + '/actions/runs/126/attempts/2';
+  await assert.rejects(verifyPublishedNpm({ ...selection, staging }, options), /staging run/);
+});
+
+test('recovery requires proof that the original and every earlier recovery skipped staging', () => {
+  const common = { path: workflow, head_branch: 'main', status: 'completed', workflow_id: 9 };
+  const original = { ...common, event: 'push', head_sha: selection.source, created_at: '2026-12-10T06:31:06Z', run_attempt: 2 };
+  const current = { ...common, event: 'workflow_dispatch', display_title: 'Recover candidate 123', run_number: 8, run_attempt: 1 };
+  const previous = { id: 125, display_title: current.display_title, run_number: 7, run_attempt: 1, status: 'completed' };
+  const skipped = { name: 'stage', status: 'completed', conclusion: 'skipped', run_attempt: 1 };
+  const jobs = { 123: [skipped, { ...skipped, run_attempt: 2 }], 125: [skipped] };
+  const runGh = args => {
+    const route = args.at(-1);
+    if (route.endsWith('/runs/123')) return JSON.stringify(original);
+    if (route.endsWith('/runs/126')) return JSON.stringify(current);
+    if (route.includes('/workflows/9/runs?')) return JSON.stringify([{ total_count: 1, workflow_runs: [previous] }]);
+    const match = /\/runs\/(\d+)\/jobs\?filter=all/.exec(route);
+    assert.ok(match, route);
+    return JSON.stringify([{ jobs: jobs[match[1]] }]);
+  };
+  assert.doesNotThrow(() => verifyRecoveryHistory(selection, '126', runGh));
+  jobs[125] = [{ ...skipped, conclusion: 'failure' }];
+  assert.throws(() => verifyRecoveryHistory(selection, '126', runGh), /prior staging job/);
+  jobs[125] = [skipped];
+  jobs[123] = [skipped];
+  assert.throws(() => verifyRecoveryHistory(selection, '126', runGh), /prior staging job/);
 });
 
 test('GitHub drafts resume with missing assets and public history cannot be repaired by replacement', () => {

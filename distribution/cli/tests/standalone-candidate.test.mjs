@@ -21,14 +21,22 @@ test('verifying rejects invalid revision, run ID and digest before reading asset
 test('downstream workflow verifies immutable bytes and limits release authority to staging', async () => {
   const source = await readFile(new URL('../downstream/publish-coordinated.yml', import.meta.url), 'utf8');
   const trigger = JSON.parse(source.match(/^on: (.+)$/m)[1]);
-  assert.deepEqual(trigger, { push: { branches: ['main'], paths: ['distribution/cli/package.json'] } });
+  assert.deepEqual(Object.keys(trigger), ['push', 'workflow_dispatch']);
+  assert.deepEqual(trigger.push, { branches: ['main'], paths: ['distribution/cli/package.json'] });
+  const recoveryInputs = trigger.workflow_dispatch.inputs;
+  assert.deepEqual(Object.keys(recoveryInputs), ['candidate_run', 'tarball_sha256']);
+  for (const input of Object.values(recoveryInputs)) {
+    assert.equal(input.required, true);
+    assert.equal(input.type, 'string');
+  }
   assert.match(source, /^permissions: {}$/m);
   const permissions = source.split('\n  stage:\n')[1];
   assert.match(permissions, /github.run_attempt == 1/);
   assert.match(permissions, /environment: npm-staging/);
   assert.match(permissions, /id-token: write/);
-  assert.match(permissions, /needs: \[build, draft\]/);
-  assert.match(permissions, /gh attestation verify[\s\S]*--source-digest "\$GITHUB_SHA"[\s\S]*standalone-candidate\.mjs verify[\s\S]*npm stage publish/);
+  assert.match(permissions, /needs: \[build, draft, recover\]/);
+  assert.match(permissions, /gh attestation verify[\s\S]*--source-digest "\$CANDIDATE_SOURCE"[\s\S]*standalone-candidate\.mjs verify[\s\S]*npm stage publish/);
+  assert.match(permissions, /reconcile-release\.mjs recover[\s\S]*npm stage publish/);
   assert.match(permissions, /unset GH_TOKEN NODE_AUTH_TOKEN NPM_TOKEN/);
   assert.match(permissions, /stage-receipt\.json/);
   assert.match(permissions, /\(\.\["walletauth-cli"\] \/\/ \.\)/);

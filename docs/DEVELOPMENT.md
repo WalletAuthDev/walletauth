@@ -551,6 +551,21 @@ registry and authenticated stage list before recovery. Rerunning the same run
 does not issue another staging request. The first local ownership bootstrap
 stage for `0.1.0` remains separate from the hosted release flow.
 
+If the original run completed with every staging job skipped, confirm the
+candidate has no pending stage with `npm stage list walletauth-cli`. The
+reviewed `publish-coordinated.yml` workflow can then be dispatched on `main`
+with the original `candidate_run` and its reviewed `tarball_sha256`. The
+recovery job verifies the retained build and complete GitHub draft. It checks
+the original and prior recovery job history for possible staging attempts
+before the existing `npm-staging` approval and again before submission. A
+failed or ambiguous attempt requires maintainer investigation.
+
+Recovery stages the retained tarball. Its receipt records the original
+candidate's run and the distinct workflow execution that staged it. Use the
+new staging run ID for manual reconciliation. Reconciliation verifies the
+original build attestation, the published tarball's digest, and the npm
+provenance of the run that staged it.
+
 ### Recover or complete a coordinated release
 
 Install the reviewed `distribution/cli/downstream/reconcile-release.yml`

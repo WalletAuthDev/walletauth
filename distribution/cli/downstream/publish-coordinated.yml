@@ -1,5 +1,6 @@
 name: Prepare and stage coordinated WalletAuth release
-on: {"push":{"branches":["main"],"paths":["distribution/cli/package.json"]}}
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Recover candidate {0}', inputs.candidate_run) || 'Prepare and stage coordinated WalletAuth release' }}
+on: {"push":{"branches":["main"],"paths":["distribution/cli/package.json"]},"workflow_dispatch":{"inputs":{"candidate_run":{"description":"Original candidate workflow run ID","required":true,"type":"string"},"tarball_sha256":{"description":"Reviewed candidate tarball SHA-256","required":true,"type":"string"}}}}
 permissions: {}
 concurrency:
   group: walletauth-coordinated-release
@@ -7,7 +8,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'WalletAuthDev/cli' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.repository == 'WalletAuthDev/cli' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -146,12 +147,55 @@ jobs:
           node distribution/cli/scripts/reconcile-release.mjs draft candidate \
             --source "$GITHUB_SHA" --version "$VERSION" --run "$GITHUB_RUN_ID" --hash "$DIGEST"
 
+  recover:
+    if: github.event_name == 'workflow_dispatch' && github.run_attempt == 1 && github.repository == 'WalletAuthDev/cli' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      attestations: read
+      contents: read
+    outputs:
+      version: ${{ steps.candidate.outputs.version }}
+      source: ${{ steps.candidate.outputs.source }}
+      digest: ${{ steps.candidate.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22.23.3'
+          package-manager-cache: false
+      - name: Verify the retained candidate and confirm staging was skipped
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_RUN: ${{ inputs.candidate_run }}
+          DIGEST: ${{ inputs.tarball_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE_RUN" =~ ^[1-9][0-9]*$ && "$DIGEST" =~ ^[a-f0-9]{64}$ ]]
+          gh run download "$CANDIDATE_RUN" --repo WalletAuthDev/cli --name coordinated-candidate --dir candidate
+          source=$(jq -er '.source | select(test("^[a-f0-9]{40}$"))' candidate/candidate.json)
+          version=$(jq -er '.version | select(test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"))' candidate/candidate.json)
+          node distribution/cli/scripts/reconcile-release.mjs recover candidate \
+            --source "$source" --version "$version" --run "$CANDIDATE_RUN" --hash "$DIGEST" --staging-run "$GITHUB_RUN_ID"
+          printf 'version=%s\nsource=%s\ndigest=%s\n' "$version" "$source" "$DIGEST" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coordinated-candidate
+          path: candidate
+          if-no-files-found: error
+
   stage:
-    if: github.run_attempt == 1 && github.repository == 'WalletAuthDev/cli' && github.ref == 'refs/heads/main'
-    needs: [build, draft]
+    if: >-
+      !cancelled() && github.run_attempt == 1 && github.repository == 'WalletAuthDev/cli' &&
+      github.ref == 'refs/heads/main' && (needs.draft.result == 'success' || needs.recover.result == 'success')
+    needs: [build, draft, recover]
     runs-on: ubuntu-24.04
     environment: npm-staging
     permissions:
+      actions: read
       attestations: read
       contents: read
       id-token: write
@@ -172,24 +216,33 @@ jobs:
       - name: Verify hosted attestations, then stage once through npm OIDC
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.build.outputs.version }}
-          DIGEST: ${{ needs.build.outputs.digest }}
+          VERSION: ${{ needs.build.outputs.version || needs.recover.outputs.version }}
+          DIGEST: ${{ needs.build.outputs.digest || needs.recover.outputs.digest }}
+          CANDIDATE_SOURCE: ${{ needs.recover.outputs.source || github.sha }}
+          CANDIDATE_RUN: ${{ inputs.candidate_run || github.run_id }}
         run: |
           set -euo pipefail
           tarball="candidate/walletauth-cli-$VERSION.tgz"
           for asset in "$tarball" candidate/candidate.json; do
             gh attestation verify "$asset" --repo WalletAuthDev/cli \
               --signer-workflow WalletAuthDev/cli/.github/workflows/publish-coordinated.yml \
-              --source-ref refs/heads/main --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
+              --source-ref refs/heads/main --source-digest "$CANDIDATE_SOURCE" --deny-self-hosted-runners
           done
           node distribution/cli/scripts/standalone-candidate.mjs verify candidate \
-            --source "$GITHUB_SHA" --version "$VERSION" --run "$GITHUB_RUN_ID" --hash "$DIGEST"
+            --source "$CANDIDATE_SOURCE" --version "$VERSION" --run "$CANDIDATE_RUN" --hash "$DIGEST"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            node distribution/cli/scripts/reconcile-release.mjs recover candidate \
+              --source "$CANDIDATE_SOURCE" --version "$VERSION" --run "$CANDIDATE_RUN" --hash "$DIGEST" --staging-run "$GITHUB_RUN_ID"
+          fi
           latest=$(gh api repos/WalletAuthDev/cli/contents/distribution/cli/package.json --jq .content | base64 -d | jq -er .version)
           test "$latest" = "$VERSION"
           npm view walletauth-cli versions --json --registry=https://registry.npmjs.org/ |
             jq -e --arg version "$VERSION" 'type == "array" and index($version) == null' >/dev/null
-          jq -n --arg version "$VERSION" --arg digest "$DIGEST" --arg run "$GITHUB_RUN_ID" \
-            '{status: "staging-attempted", package: "walletauth-cli", version: $version, sha256: $digest, run: $run}' > stage-receipt.json
+          jq -n --arg version "$VERSION" --arg digest "$DIGEST" --arg run "$CANDIDATE_RUN" \
+            --arg stageRun "$GITHUB_RUN_ID" --arg source "$GITHUB_SHA" --arg event "$GITHUB_EVENT_NAME" '
+              {status: "staging-attempted", package: "walletauth-cli", version: $version, sha256: $digest, run: $run} +
+              (if $event == "workflow_dispatch" then {staging: {event: $event, run: $stageRun, source: $source}} else {} end)
+            ' > stage-receipt.json
           unset GH_TOKEN NODE_AUTH_TOKEN NPM_TOKEN
           receipt=$(npm stage publish "./$tarball" --access=public --tag=latest --ignore-scripts \
             --provenance --json --registry=https://registry.npmjs.org/)

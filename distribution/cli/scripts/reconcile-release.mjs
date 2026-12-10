@@ -17,6 +17,8 @@ const workflow = '.github/workflows/publish-coordinated.yml';
 const provenance = 'https://slsa.dev/provenance/v1';
 const stable = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const stageId = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+const runId = /^[1-9][0-9]*$/;
+const commitSha = /^[a-f0-9]{40}$/;
 const maxResponse = 8 * 1024 * 1024;
 const digest = (algorithm, value) => createHash(algorithm).update(value).digest('hex');
 const archive = version => packageName + '-' + version + '.tgz';
@@ -24,6 +26,7 @@ const expectedUrl = version => registry + '/' + packageName + '/-/' + archive(ve
 const gh = args => execFileSync('gh', args, { encoding: 'utf8', timeout: 60_000, maxBuffer: maxResponse });
 
 export function verifyNpmStatement(statement, identity, selection, sha512) {
+  const staging = selection.staging ?? { event: 'push', run: selection.run, source: selection.source };
   const definition = statement.predicate?.buildDefinition;
   const origin = definition?.externalParameters?.workflow;
   const source = definition?.resolvedDependencies;
@@ -35,11 +38,11 @@ export function verifyNpmStatement(statement, identity, selection, sha512) {
       subject?.digest?.sha512 !== sha512 ||
       definition?.buildType !== 'https://slsa-framework.github.io/github-actions-buildtypes/workflow/v1' ||
       origin?.repository !== repositoryUrl || origin?.path !== workflow || origin?.ref !== branch ||
-      definition.internalParameters?.github?.event_name !== 'push' ||
+      definition.internalParameters?.github?.event_name !== staging.event ||
       source?.length !== 1 || source[0].uri !== 'git+' + repositoryUrl + '@' + branch ||
-      source[0].digest?.gitCommit !== selection.source ||
+      source[0].digest?.gitCommit !== staging.source ||
       run?.builder?.id !== 'https://github.com/actions/runner/github-hosted' ||
-      run?.metadata?.invocationId !== repositoryUrl + '/actions/runs/' + selection.run + '/attempts/1') {
+      run?.metadata?.invocationId !== repositoryUrl + '/actions/runs/' + staging.run + '/attempts/1') {
     throw new Error('npm provenance does not identify the reviewed package, workflow, source and staging run.');
   }
 }
@@ -151,10 +154,53 @@ export function stageState(receipt, manifest) {
   if (!receipt || !['staged', 'staging-attempted'].includes(receipt.status) ||
       receipt.package !== packageName || receipt.version !== manifest.version || receipt.run !== manifest.run ||
       receipt.sha256 !== manifest.files[archive(manifest.version)] ||
-      (receipt.status === 'staged' && !stageId.test(receipt.stageId))) {
+      (receipt.status === 'staged' && !stageId.test(receipt.stageId)) ||
+      (receipt.staging !== undefined && (receipt.staging?.event !== 'workflow_dispatch' ||
+        typeof receipt.staging.run !== 'string' || !runId.test(receipt.staging.run) ||
+        receipt.staging.run === receipt.run || typeof receipt.staging.source !== 'string' || !commitSha.test(receipt.staging.source)))) {
     throw new Error('Staging evidence is absent or not bound to the selected candidate.');
   }
   return receipt.status;
+}
+
+function requireSkippedStaging(jobs, attempts) {
+  const staging = jobs.filter(job => job.name === 'stage');
+  const skipped = new Set(staging.filter(job => job.status === 'completed' && job.conclusion === 'skipped')
+    .map(job => job.run_attempt));
+  if (!Number.isSafeInteger(attempts) || attempts < 1 || staging.length !== attempts ||
+      Array.from({ length: attempts }, (_, index) => index + 1).some(attempt => !skipped.has(attempt))) {
+    throw new Error('A prior staging job may have run. Check the npm stage list and resolve it before recovery.');
+  }
+}
+
+export function verifyRecoveryHistory(selection, stagingRun, runGh = gh) {
+  if (!runId.test(stagingRun ?? '') || stagingRun === selection.run) throw new Error('Invalid recovery run.');
+  const actions = 'repos/' + repository + '/actions';
+  const getRun = run => JSON.parse(runGh(['api', actions + '/runs/' + run]));
+  const getJobs = run => JSON.parse(runGh(['api', '--paginate', '--slurp', actions + '/runs/' + run + '/jobs?filter=all&per_page=100']))
+    .flatMap(page => page.jobs);
+  const original = getRun(selection.run);
+  const current = getRun(stagingRun);
+  if (original.event !== 'push' || original.path !== workflow || original.head_branch !== 'main' ||
+      original.status !== 'completed' || original.head_sha !== selection.source ||
+      current.event !== 'workflow_dispatch' || current.path !== workflow || current.head_branch !== 'main' ||
+      current.run_attempt !== 1 || current.workflow_id !== original.workflow_id ||
+      current.display_title !== 'Recover candidate ' + selection.run) {
+    throw new Error('Recovery must select an earlier completed candidate from the trusted workflow.');
+  }
+  requireSkippedStaging(getJobs(selection.run), original.run_attempt);
+  const route = actions + '/workflows/' + current.workflow_id + '/runs';
+  const query = '?branch=main&event=workflow_dispatch&per_page=100&created=' + encodeURIComponent('>=' + original.created_at);
+  const pages = JSON.parse(runGh(['api', '--paginate', '--slurp', route + query]));
+  const recoveries = pages.flatMap(page => page.workflow_runs);
+  if (recoveries.length < pages[0].total_count || recoveries.length >= 1000) {
+    throw new Error('Unable to verify the complete recovery history.');
+  }
+  for (const run of recoveries) {
+    if (run.run_number >= current.run_number || run.display_title !== current.display_title) continue;
+    if (run.status !== 'completed') throw new Error('An earlier recovery is still active.');
+    requireSkippedStaging(getJobs(run.id), run.run_attempt);
+  }
 }
 
 export async function verifyHostedCandidate(directory, selection) {
@@ -265,7 +311,7 @@ async function verifyInstallations(directory, selection) {
   return results;
 }
 
-export async function reconcile(mode, directory, selection, receiptPath) {
+export async function reconcile(mode, directory, selection, receiptPath, stagingRun) {
   const manifest = await verifyHostedCandidate(directory, selection);
   const manifestHash = digest('sha256', await readFile(join(directory, 'candidate.json')));
   const tag = 'v' + manifest.version;
@@ -276,8 +322,14 @@ export async function reconcile(mode, directory, selection, receiptPath) {
   }
 
   let github = releaseState(release, manifest, manifestHash);
-  const staged = stageState(JSON.parse(await readFile(receiptPath)), manifest);
-  const npm = await verifyPublishedNpm(selection);
+  if (mode === 'recover') {
+    if (github.status !== 'draft' || github.missing.length) throw new Error('Recovery needs a complete GitHub draft.');
+    verifyRecoveryHistory(selection, stagingRun);
+    return { github: github.status, version: manifest.version, source: manifest.source };
+  }
+  const receipt = JSON.parse(await readFile(receiptPath));
+  const staged = stageState(receipt, manifest);
+  const npm = await verifyPublishedNpm({ ...selection, staging: receipt.staging });
   if (mode === 'publish') {
     if (npm !== 'verified' || github.status === 'absent' || github.missing.length) throw new Error('Publication needs verified npm bytes and a complete GitHub draft.');
     if (github.status === 'draft') {
@@ -301,11 +353,12 @@ export async function reconcile(mode, directory, selection, receiptPath) {
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const { positionals, values } = parseArgs({ allowPositionals: true, options: {
     source: { type: 'string' }, version: { type: 'string' }, run: { type: 'string' },
-    hash: { type: 'string' }, receipt: { type: 'string' },
+    hash: { type: 'string' }, receipt: { type: 'string' }, 'staging-run': { type: 'string' },
   } });
   const [mode, directory] = positionals;
-  if (positionals.length !== 2 || !['draft', 'status', 'publish', 'public'].includes(mode) || (mode !== 'draft' && !values.receipt)) {
-    throw new Error('Use draft|status|publish|public DIRECTORY with the source, version, run, hash and stage receipt.');
+  if (positionals.length !== 2 || !['draft', 'recover', 'status', 'publish', 'public'].includes(mode) ||
+      (mode === 'recover' ? !values['staging-run'] : mode !== 'draft' && !values.receipt)) {
+    throw new Error('Use draft|recover|status|publish|public DIRECTORY with the source, version, run and hash.');
   }
-  console.log(JSON.stringify(await reconcile(mode, resolve(directory), values, values.receipt)));
+  console.log(JSON.stringify(await reconcile(mode, resolve(directory), values, values.receipt, values['staging-run'])));
 }
