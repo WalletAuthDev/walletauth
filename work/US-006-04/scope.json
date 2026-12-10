@@ -3,23 +3,11 @@
   "story": "US-006-04",
   "allowed": [
     {
-      "path": "backlog/US-006-04.md",
+      "path": "distribution/cli/scripts/reconcile-release.mjs",
       "kind": "file"
     },
     {
-      "path": "distribution/cli/compatibility.json",
-      "kind": "file"
-    },
-    {
-      "path": "distribution/cli/package-lock.json",
-      "kind": "file"
-    },
-    {
-      "path": "distribution/cli/package.json",
-      "kind": "file"
-    },
-    {
-      "path": "skills/walletauth/SKILL.md",
+      "path": "distribution/cli/tests/reconcile-release.test.mjs",
       "kind": "file"
     },
     {
