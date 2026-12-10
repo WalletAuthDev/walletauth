@@ -180,6 +180,34 @@ function findRelease(tag) {
   return matches[0];
 }
 
+export function prepareGithubDraft(directory, manifest, manifestHash, release, runGh = gh) {
+  const tag = 'v' + manifest.version;
+  let state = releaseState(release, manifest, manifestHash);
+  if (state.status === 'absent') {
+    const refs = JSON.parse(runGh(['api', 'repos/' + repository + '/git/matching-refs/tags/' + tag]));
+    if (refs.some(ref => ref.ref === 'refs/tags/' + tag)) throw new Error('A Git tag already uses the release version.');
+    release = JSON.parse(runGh(['api', '--method', 'POST', 'repos/' + repository + '/releases',
+      '-f', 'tag_name=' + tag, '-f', 'target_commitish=' + manifest.source, '-F', 'draft=true',
+      '-f', 'name=WalletAuth CLI ' + manifest.version,
+      '-f', 'body=Coordinated CLI and Skill version ' + manifest.version + '\nCandidate SHA-256: ' + manifest.files[archive(manifest.version)]]));
+    state = releaseState(release, manifest, manifestHash);
+  }
+  if (state.status !== 'draft' || !Number.isSafeInteger(release.id) || release.id < 1) {
+    throw new Error('Expected a GitHub draft with a valid release ID.');
+  }
+
+  // A new draft may take time to appear in tag lookups or the release list.
+  const upload = 'https://uploads.github.com/repos/' + repository + '/releases/' + release.id + '/assets';
+  for (const file of state.missing) {
+    const asset = JSON.parse(runGh(['api', '--method', 'POST', upload + '?name=' + encodeURIComponent(file),
+      '--header', 'Content-Type: application/octet-stream', '--input', join(directory, file)]));
+    if (asset.name !== file) throw new Error('GitHub returned a different asset name: ' + asset.name);
+    release.assets.push(asset);
+    releaseState(release, manifest, manifestHash);
+  }
+  return { github: 'draft', tag };
+}
+
 async function verifyPublicGithub(tag, manifest, directory, selection) {
   const downloaded = await mkdtemp(join(tmpdir(), 'walletauth-github-release-'));
   try {
@@ -241,27 +269,13 @@ export async function reconcile(mode, directory, selection, receiptPath) {
   const manifest = await verifyHostedCandidate(directory, selection);
   const manifestHash = digest('sha256', await readFile(join(directory, 'candidate.json')));
   const tag = 'v' + manifest.version;
-  const inspect = () => releaseState(findRelease(tag), manifest, manifestHash);
   await verifyCurrentVersion(selection);
-  let github = inspect();
+  const release = findRelease(tag);
   if (mode === 'draft') {
-    if (github.status === 'absent') {
-      const refs = gh(['api', 'repos/' + repository + '/git/matching-refs/tags/' + tag]);
-      if (JSON.parse(refs).some(ref => ref.ref === 'refs/tags/' + tag)) throw new Error('A Git tag already uses the release version.');
-      gh(['release', 'create', tag, '--repo', repository, '--target', manifest.source, '--draft',
-        '--title', 'WalletAuth CLI ' + manifest.version,
-        '--notes', 'Coordinated CLI and Skill version ' + manifest.version + '\nCandidate SHA-256: ' + selection.hash]);
-      github = inspect();
-      if (github.status !== 'draft') throw new Error('GitHub draft creation is unconfirmed.');
-    }
-    if (github.missing.length) {
-      gh(['release', 'upload', tag, '--repo', repository, ...github.missing.map(file => join(directory, file))]);
-      github = inspect();
-    }
-    if (github.missing.length || github.status !== 'draft') throw new Error('Expected a complete unpublished release draft.');
-    return { github: github.status, tag };
+    return prepareGithubDraft(directory, manifest, manifestHash, release);
   }
 
+  let github = releaseState(release, manifest, manifestHash);
   const staged = stageState(JSON.parse(await readFile(receiptPath)), manifest);
   const npm = await verifyPublishedNpm(selection);
   if (mode === 'publish') {
@@ -270,7 +284,7 @@ export async function reconcile(mode, directory, selection, receiptPath) {
       await verifyCurrentVersion(selection);
       gh(['release', 'edit', tag, '--repo', repository, '--draft=false', '--latest']);
     }
-    github = inspect();
+    github = releaseState(findRelease(tag), manifest, manifestHash);
     if (github.status !== 'public') throw new Error('GitHub publication is unconfirmed.');
   }
   if (github.status === 'public') {

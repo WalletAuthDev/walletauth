@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { verifyPublishedNpm, releaseState, stageState } from '../scripts/reconcile-release.mjs';
+import { prepareGithubDraft, verifyPublishedNpm, releaseState, stageState } from '../scripts/reconcile-release.mjs';
 import { applySkillSnapshot } from '../scripts/promote-skill.mjs';
 
 const repository = 'https://github.com/WalletAuthDev/cli';
@@ -114,6 +114,35 @@ test('GitHub drafts resume with missing assets and public history cannot be repa
   assert.throws(() => releaseState({ ...published, target_commitish: '5'.repeat(40) }, manifest, manifestHash), /different/);
   draft.assets[0].digest = 'sha256:' + '0'.repeat(64);
   assert.throws(() => releaseState(published, manifest, manifestHash), /substituted/);
+});
+
+test('fills a newly created draft by ID without waiting for the release list', () => {
+  const manifestHash = '2'.repeat(64);
+  const draft = { id: 456, draft: true, tag_name: 'v0.1.1', prerelease: false, target_commitish: manifest.source, assets: [] };
+  const releases = 'repos/WalletAuthDev/cli/releases';
+  const expected = [tarballName, 'candidate.json'];
+  const uploaded = [];
+  const runGh = args => {
+    if (args[1] === 'repos/WalletAuthDev/cli/git/matching-refs/tags/v0.1.1') return '[]';
+    if (args[3] === releases) {
+      assert.ok(args.includes('draft=true'));
+      assert.ok(args.includes('target_commitish=' + manifest.source));
+      return JSON.stringify(draft);
+    }
+    const file = expected[uploaded.length];
+    assert.deepEqual(args, ['api', '--method', 'POST', 'https://uploads.github.com/' + releases + '/456/assets?name=' + file,
+      '--header', 'Content-Type: application/octet-stream', '--input', join('candidate', file)]);
+    uploaded.push(file);
+    return JSON.stringify({ name: file, state: 'uploaded', digest: 'sha256:' + (manifest.files[file] ?? manifestHash) });
+  };
+  assert.deepEqual(prepareGithubDraft('candidate', manifest, manifestHash, undefined, runGh), { github: 'draft', tag: 'v0.1.1' });
+  assert.deepEqual(uploaded, expected);
+
+  draft.assets.push({ name: tarballName, state: 'uploaded', digest: 'sha256:' + selection.hash });
+  assert.throws(() => prepareGithubDraft('candidate', manifest, manifestHash, draft, args => {
+    assert.match(args[3], /\/456\/assets\?name=candidate\.json$/);
+    return JSON.stringify({ name: 'candidate.json', state: 'uploaded', digest: 'sha256:' + selection.hash });
+  }), /substituted asset/);
 });
 
 function git(directory, ...args) {
