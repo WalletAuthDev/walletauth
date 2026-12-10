@@ -39,8 +39,9 @@ jobs:
           repository=WalletAuthDev/cli
           run="$REQUESTED_RUN"
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
-            runs=$(gh api "repos/$repository/actions/workflows/publish-coordinated.yml/runs?branch=main&event=push&per_page=25" \
-              --jq '.workflow_runs[] | select(.run_attempt == 1 and .status == "completed") | .id')
+            runs=$(gh api "repos/$repository/actions/workflows/publish-coordinated.yml/runs?branch=main&per_page=25" \
+              --jq '.workflow_runs[] | select(.run_attempt == 1 and .status == "completed" and
+                (.event == "push" or .event == "workflow_dispatch")) | .id')
             while read -r id; do
               [[ "$id" =~ ^[1-9][0-9]*$ ]] || continue
               artifacts=$(gh api "repos/$repository/actions/runs/$id/artifacts")
@@ -57,12 +58,26 @@ jobs:
 
           [[ "$run" =~ ^[1-9][0-9]*$ ]]
           view=$(gh api "repos/$repository/actions/runs/$run")
-          source=$(jq -er 'select(.head_branch == "main" and .event == "push" and .run_attempt == 1 and
+          source=$(jq -er 'select(.head_branch == "main" and (.event == "push" or .event == "workflow_dispatch") and .run_attempt == 1 and
             .status == "completed" and .path == ".github/workflows/publish-coordinated.yml") | .head_sha' <<<"$view")
           [[ "$source" =~ ^[a-f0-9]{40}$ ]]
           gh run download "$run" --repo "$repository" --name coordinated-candidate --dir selected/candidate
           gh run download "$run" --repo "$repository" --name stage-receipt --dir selected/receipt
-          printf 'selected=true\nrun=%s\nsource=%s\n' "$run" "$source" >>"$GITHUB_OUTPUT"
+          receipt=selected/receipt/stage-receipt.json
+          candidate_run="$run"
+          if [[ $(jq -er .event <<<"$view") == workflow_dispatch ]]; then
+            candidate_run=$(jq -er --arg run "$run" --arg source "$source" '
+              select(.staging.event == "workflow_dispatch" and .staging.run == $run and .staging.source == $source) |
+              .run | strings | select(test("^[1-9][0-9]*$"))' "$receipt")
+            test "$(jq -er .display_title <<<"$view")" = "Recover candidate $candidate_run"
+            original=$(gh api "repos/$repository/actions/runs/$candidate_run")
+            source=$(jq -er 'select(.head_branch == "main" and .event == "push" and .status == "completed" and
+              .path == ".github/workflows/publish-coordinated.yml") | .head_sha' <<<"$original")
+            [[ "$source" =~ ^[a-f0-9]{40}$ ]]
+          else
+            jq -e --arg run "$run" '.run == $run and (has("staging") | not)' "$receipt" >/dev/null
+          fi
+          printf 'selected=true\nrun=%s\nsource=%s\n' "$candidate_run" "$source" >>"$GITHUB_OUTPUT"
       - if: steps.select.outputs.selected == 'true'
         run: npm install --global --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/ npm@11.21.1
       - name: Verify npm and inspect the matching protected release
