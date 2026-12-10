@@ -110,7 +110,8 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: needs.inspect.outputs.npm == 'verified' && needs.inspect.outputs.github == 'draft'
+    # Read-only credentials may omit drafts. The protected job checks the exact draft again.
+    if: needs.inspect.outputs.npm == 'verified' && (needs.inspect.outputs.github == 'draft' || needs.inspect.outputs.github == 'absent')
     needs: inspect
     runs-on: ubuntu-24.04
     environment: release

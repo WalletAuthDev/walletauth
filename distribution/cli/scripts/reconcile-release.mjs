@@ -313,19 +313,23 @@ async function verifyInstallations(directory, selection) {
 
 export async function reconcile(mode, directory, selection, receiptPath, stagingRun) {
   const manifest = await verifyHostedCandidate(directory, selection);
+  await verifyCurrentVersion(selection);
+  if (mode === 'recover') {
+    verifyRecoveryHistory(selection, stagingRun);
+    return { version: manifest.version, source: manifest.source };
+  }
+
   const manifestHash = digest('sha256', await readFile(join(directory, 'candidate.json')));
   const tag = 'v' + manifest.version;
-  await verifyCurrentVersion(selection);
   const release = findRelease(tag);
   if (mode === 'draft') {
     return prepareGithubDraft(directory, manifest, manifestHash, release);
   }
 
   let github = releaseState(release, manifest, manifestHash);
-  if (mode === 'recover') {
+  if (mode === 'verify-draft') {
     if (github.status !== 'draft' || github.missing.length) throw new Error('Recovery needs a complete GitHub draft.');
-    verifyRecoveryHistory(selection, stagingRun);
-    return { github: github.status, version: manifest.version, source: manifest.source };
+    return { github: github.status, tag };
   }
   const receipt = JSON.parse(await readFile(receiptPath));
   const staged = stageState(receipt, manifest);
@@ -356,9 +360,9 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     hash: { type: 'string' }, receipt: { type: 'string' }, 'staging-run': { type: 'string' },
   } });
   const [mode, directory] = positionals;
-  if (positionals.length !== 2 || !['draft', 'recover', 'status', 'publish', 'public'].includes(mode) ||
-      (mode === 'recover' ? !values['staging-run'] : mode !== 'draft' && !values.receipt)) {
-    throw new Error('Use draft|recover|status|publish|public DIRECTORY with the source, version, run and hash.');
+  if (positionals.length !== 2 || !['draft', 'verify-draft', 'recover', 'status', 'publish', 'public'].includes(mode) ||
+      (mode === 'recover' && !values['staging-run']) || (['status', 'publish', 'public'].includes(mode) && !values.receipt)) {
+    throw new Error('Use draft|verify-draft|recover|status|publish|public DIRECTORY with the source, version, run and hash.');
   }
   console.log(JSON.stringify(await reconcile(mode, resolve(directory), values, values.receipt, values['staging-run'])));
 }
