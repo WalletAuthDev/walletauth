@@ -3,10 +3,10 @@ name: walletauth
 description: Use the WalletAuth CLI to initialize a persistent agent identity, sign in headlessly, and register or manage applications owned by that identity on an enabled local or test issuer. Use walletgate-cli for human-delegated management.
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
 ---
 
-Use the `walletauth` CLI. Run `walletauth doctor --skill-version 0.1.0` before credential operations. If the command is missing or the versions differ, ask the operator for a matching reviewed npm tarball and its SHA-256 digest. Verify the digest before installing it into a user-writable prefix with `npm install --global --ignore-scripts /path/to/reviewed.tgz`. Confirm the prefix is on PATH and rerun the check. The supported runtime has one persistent agent identity and one trusted WalletAuth issuer. Initialize only when the task calls for a new identity and the trusted issuer is known. Use `identity` to inspect an existing identity.
+Use the `walletauth` CLI. Run `walletauth doctor --skill-version 0.1.1` before credential operations. If the command is missing or the versions differ, ask the operator for a matching reviewed npm tarball and its SHA-256 digest. Verify the digest before installing it into a user-writable prefix with `npm install --global --ignore-scripts /path/to/reviewed.tgz`. Confirm the prefix is on PATH and rerun the check. The supported runtime has one persistent agent identity and one trusted WalletAuth issuer. Initialize only when the task calls for a new identity and the trusted issuer is known. Use `identity` to inspect an existing identity.
 
 Read [the command reference](references/workflow.md) for registration, management, credential handoff, and retry behavior. Use the same registration request ID and metadata when resuming an interrupted registration. Only perform mutations the task authorizes. Delete requires the exact owned client ID and `--yes` after the task authorizes permanent deletion.
 

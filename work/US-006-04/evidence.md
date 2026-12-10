@@ -84,3 +84,10 @@ unchanged selected version. Catalog updates scope the App to the Skill
 repository and preserve protected-branch and PR requirements. The local
 candidate passed the packaging and installed checks, but the review does not
 establish live GitHub, npm OIDC or public Skill readiness.
+
+## Human acceptance
+
+- GitHub records `WalletAuthDev` (account type `User`) merging the reviewed head `5309c547748c9692ba022679fe79ec6658caf461` to `main` at `2026-12-09T14:55:36Z`. The merge commit is `8155598a8df0b370b670c93608825b2783208cce`. [PR #27](https://github.com/WalletAuthDev/walletauth/pull/27)
+- Both required checks passed on the reviewed head before the merge. PR path scope passed at `2026-12-09T14:50:23Z`. [PR path scope](https://github.com/WalletAuthDev/walletauth/actions/runs/48328728315/job/148390935503)
+- Harness and product verification passed at `2026-12-09T14:55:22Z`. [Harness and product verification](https://github.com/WalletAuthDev/walletauth/actions/runs/48328728315/job/148390936004)
+- The post-merge synchronization validated its diff, then stopped during GitHub App token creation with `[@octokit/auth-app] appId option is required`. The step to open the CLI synchronization PR was skipped. GitHub reported no protection rules for `cli-sync` at inspection time and returned HTTP 403 when reading the environment variable and secret metadata. Hosted synchronization is pending the documented environment setup. [Synchronization run](https://github.com/WalletAuthDev/walletauth/actions/runs/48329860173)
