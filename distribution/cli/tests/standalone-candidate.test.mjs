@@ -30,8 +30,19 @@ test('downstream workflow verifies immutable bytes and limits release authority 
     assert.equal(input.type, 'string');
   }
   assert.match(source, /^permissions: {}$/m);
+  const draft = source.split('\n  draft:\n')[1].split('\n  recover:\n')[0];
+  const recovery = source.split('\n  recover:\n')[1].split('\n  stage:\n')[0];
+  assert.match(draft, /needs: \[build, attest, recover\]/);
+  assert.match(draft, /needs\.recover\.result == 'success'/);
+  assert.match(draft, /contents: write/);
+  assert.match(draft, /mode=verify-draft/);
+  assert.doesNotMatch(draft, /id-token: write|npm stage publish/);
+  assert.match(recovery, /reconcile-release\.mjs recover/);
+  assert.doesNotMatch(recovery, /contents: write|id-token: write|verify-draft/);
   const permissions = source.split('\n  stage:\n')[1];
   assert.match(permissions, /github.run_attempt == 1/);
+  assert.match(permissions, /needs\.draft\.result == 'success'/);
+  assert.doesNotMatch(permissions, /verify-draft|needs\.recover\.result == 'success'/);
   assert.match(permissions, /environment: npm-staging/);
   assert.match(permissions, /id-token: write/);
   assert.match(permissions, /needs: \[build, draft, recover\]/);

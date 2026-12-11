@@ -220,7 +220,9 @@ test('reconciliation cannot create a new npm stage and GitHub publication remain
   assert.notEqual(workflow.match(/^  group: (.+)$/m)[1], release.match(/^  group: (.+)$/m)[1]);
   const publish = workflow.split('\n  publish:\n')[1].split('\n  catalog:\n')[0];
   assert.match(publish, /needs\.inspect\.outputs\.npm == 'verified'/);
+  assert.match(publish, /\(needs\.inspect\.outputs\.github == 'draft' \|\| needs\.inspect\.outputs\.github == 'absent'\)/);
   assert.match(publish, /environment: release/);
+  assert.match(publish, /contents: write/);
   assert.match(publish, /reconcile-release\.mjs publish/);
   const catalog = workflow.split('\n  catalog:\n')[1];
   assert.match(catalog, /needs\.inspect\.outputs\.github == 'public' \|\| needs\.publish\.result == 'success'/);

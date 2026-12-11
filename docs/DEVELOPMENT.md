@@ -555,10 +555,12 @@ If the original run completed with every staging job skipped, confirm the
 candidate has no pending stage with `npm stage list walletauth-cli`. The
 reviewed `publish-coordinated.yml` workflow can then be dispatched on `main`
 with the original `candidate_run` and its reviewed `tarball_sha256`. The
-recovery job verifies the retained build and complete GitHub draft. It checks
-the original and prior recovery job history for possible staging attempts
-before the existing `npm-staging` approval and again before submission. A
-failed or ambiguous attempt requires maintainer investigation.
+recovery job verifies the retained build and checks the original and prior
+recovery job history for possible staging attempts. The draft job verifies
+the complete GitHub draft with the repository permission GitHub requires to
+see draft releases. Both checks must pass before the existing `npm-staging`
+approval. The staging job rechecks the candidate and staging history before
+submission. A failed or ambiguous attempt requires maintainer investigation.
 
 Recovery stages the retained tarball. Its receipt records the original
 candidate's run and the distinct workflow execution that staged it. Use the
@@ -589,8 +591,9 @@ for the expected workflow, source revision and run. It leaves a mismatched
 package, an unexpected latest tag or substituted GitHub assets for maintainer
 review. Recovery never stages or repackages the candidate.
 
-After npm verification and protected approval, the workflow publishes the
-matching GitHub draft. It verifies the public artifacts and exercises all four
+After npm verification and protected approval, the publish job checks the
+complete matching GitHub draft with its draft-capable credential and publishes
+it. The workflow verifies the public artifacts and exercises all four
 CLI installation methods in isolated directories. The catalog job uses the
 original tarball's Skill files in a separate pull request. If a catalog PR is
 waiting for required checks or review, leave the matching public CLI release

@@ -121,7 +121,9 @@ jobs:
             candidate/candidate.json
 
   draft:
-    needs: [build, attest]
+    if: >-
+      !cancelled() && (needs.attest.result == 'success' || needs.recover.result == 'success')
+    needs: [build, attest, recover]
     runs-on: ubuntu-24.04
     permissions:
       attestations: read
@@ -138,14 +140,21 @@ jobs:
         with:
           name: coordinated-candidate
           path: candidate
-      - name: Preserve the validated artifact as a GitHub draft
+      - name: Prepare the GitHub draft or verify the retained draft for recovery
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.build.outputs.version }}
-          DIGEST: ${{ needs.build.outputs.digest }}
+          VERSION: ${{ needs.build.outputs.version || needs.recover.outputs.version }}
+          DIGEST: ${{ needs.build.outputs.digest || needs.recover.outputs.digest }}
+          CANDIDATE_SOURCE: ${{ needs.recover.outputs.source || github.sha }}
+          CANDIDATE_RUN: ${{ inputs.candidate_run || github.run_id }}
         run: |
-          node distribution/cli/scripts/reconcile-release.mjs draft candidate \
-            --source "$GITHUB_SHA" --version "$VERSION" --run "$GITHUB_RUN_ID" --hash "$DIGEST"
+          set -euo pipefail
+          mode=draft
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            mode=verify-draft
+          fi
+          node distribution/cli/scripts/reconcile-release.mjs "$mode" candidate \
+            --source "$CANDIDATE_SOURCE" --version "$VERSION" --run "$CANDIDATE_RUN" --hash "$DIGEST"
 
   recover:
     if: github.event_name == 'workflow_dispatch' && github.run_attempt == 1 && github.repository == 'WalletAuthDev/cli' && github.ref == 'refs/heads/main'
@@ -190,7 +199,7 @@ jobs:
   stage:
     if: >-
       !cancelled() && github.run_attempt == 1 && github.repository == 'WalletAuthDev/cli' &&
-      github.ref == 'refs/heads/main' && (needs.draft.result == 'success' || needs.recover.result == 'success')
+      github.ref == 'refs/heads/main' && needs.draft.result == 'success'
     needs: [build, draft, recover]
     runs-on: ubuntu-24.04
     environment: npm-staging
