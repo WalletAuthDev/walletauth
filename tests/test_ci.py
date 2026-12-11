@@ -94,10 +94,32 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("repositories: cli", sync)
         self.assertIn("permission-contents: write", sync)
         self.assertIn("permission-pull-requests: write", sync)
-        self.assertNotIn("permission-workflows:", sync)
         self.assertNotIn("npm stage publish", sync)
         self.assertNotIn("scripts/verify.sh", sync)
         self.assertNotRegex(sync, r"(?m)^\s+contents:\s+write")
+
+    def test_sync_lints_workflows_before_granting_conditional_write_access(self):
+        sync = (ROOT / ".github/workflows/sync-cli.yml").read_text()
+        validation = sync.split("- name: Validate the synchronized release workflows", 1)[1].split("- uses:", 1)[0]
+        self.assertIn("any(.paths[]?;", sync)
+        self.assertIn("if: steps.snapshot.outputs.workflows_changed == 'true'", validation)
+        self.assertIn(".github/workflows/publish-coordinated.yml .github/workflows/reconcile-release.yml", validation)
+        self.assertLess(validation.index("sha256sum --check"), validation.index('tar -xzf "$archive"'))
+        self.assertLess(sync.index(validation), sync.index("actions/create-github-app-token"))
+        self.assertIn("permission-workflows: ${{ steps.snapshot.outputs.workflows_changed == 'true' && 'write' || '' }}", sync)
+
+    def test_sync_uses_active_branch_rules_for_native_auto_merge(self):
+        sync = (ROOT / ".github/workflows/sync-cli.yml").read_text()
+        self.assertEqual(re.findall(r' push origin (.+)', sync), ['"HEAD:refs/heads/$branch"'])
+        self.assertIn('branch="walletauth-sync/$GITHUB_SHA"', sync)
+        rules = sync.index('gh api "repos/$repository/rules/branches/main"')
+        auto_merge = sync.index('gh pr merge "$pr" --repo "$repository" --auto --merge --match-head-commit "$remote"')
+        authorization = sync[rules:auto_merge]
+        self.assertIn('.type == "pull_request"', authorization)
+        self.assertIn('.parameters.strict_required_status_checks_policy == true', authorization)
+        self.assertIn('.context == "WalletAuth CLI verification" and .integration_id == 15368', authorization)
+        self.assertIn('.allow_auto_merge == true', authorization)
+        self.assertNotIn("--admin", sync)
 
     def test_both_required_checks_still_execute_real_checks(self):
         jobs = dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:\n|\Z)",

@@ -1,12 +1,64 @@
 name: Prepare and stage coordinated WalletAuth release
 run-name: ${{ github.event_name == 'workflow_dispatch' && format('Recover candidate {0}', inputs.candidate_run) || 'Prepare and stage coordinated WalletAuth release' }}
-on: {"push":{"branches":["main"],"paths":["distribution/cli/package.json"]},"workflow_dispatch":{"inputs":{"candidate_run":{"description":"Original candidate workflow run ID","required":true,"type":"string"},"tarball_sha256":{"description":"Reviewed candidate tarball SHA-256","required":true,"type":"string"}}}}
+on: {"push":{"branches":["main"],"paths":["distribution/cli/package.json","distribution/cli/staging-recovery.json"]},"workflow_dispatch":{"inputs":{"candidate_run":{"description":"Original candidate workflow run ID","required":true,"type":"string"},"tarball_sha256":{"description":"Reviewed candidate tarball SHA-256","required":true,"type":"string"}}}}
 permissions: {}
 concurrency:
   group: walletauth-coordinated-release
   cancel-in-progress: false
 
 jobs:
+  dispatch-recovery:
+    if: >-
+      github.event_name == 'push' && github.run_attempt == 1 && github.repository == 'WalletAuthDev/cli' &&
+      github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Dispatch the retained candidate from a new reviewed recovery request
+        env:
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repository=WalletAuthDev/cli
+          request=distribution/cli/staging-recovery.json
+          manifest=distribution/cli/package.json
+          [[ "$BEFORE" =~ ^[a-f0-9]{40}$ && "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$BEFORE" "$GITHUB_SHA"
+
+          if [[ -z "$(git diff --name-only "$BEFORE" "$GITHUB_SHA" -- "$request")" ]] ||
+            ! git cat-file -e "$GITHUB_SHA:$request" 2>/dev/null; then
+            exit 0
+          fi
+          old_version=$(git show "$BEFORE:$manifest" | jq -er .version)
+          version=$(git show "$GITHUB_SHA:$manifest" | jq -er .version)
+          if [[ "$old_version" != "$version" ]]; then
+            echo 'Version changes use the normal release build.'
+            exit 0
+          fi
+
+          test "$(git ls-tree "$GITHUB_SHA" -- "$request" | cut -d ' ' -f1)" = 100644
+          selection=$(git show "$GITHUB_SHA:$request" | jq -cSe --arg version "$version" '
+            select(keys == ["candidate_run","tarball_sha256","version"] and .version == $version and
+              (.version | test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")) and
+              (.candidate_run | test("^[1-9][0-9]*$")) and (.tarball_sha256 | test("^[a-f0-9]{64}$")))')
+          if previous=$(git show "$BEFORE:$request" 2>/dev/null | jq -cS .) && [[ "$previous" == "$selection" ]]; then
+            exit 0
+          fi
+
+          latest=$(gh api "repos/$repository/branches/main" --jq 'select(.protected) | .commit.sha')
+          test "$latest" = "$GITHUB_SHA"
+          gh workflow run publish-coordinated.yml --repo "$repository" --ref main \
+            -f "candidate_run=$(jq -er .candidate_run <<<"$selection")" \
+            -f "tarball_sha256=$(jq -er .tarball_sha256 <<<"$selection")"
+
   build:
     if: github.event_name == 'push' && github.repository == 'WalletAuthDev/cli' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
@@ -199,7 +251,7 @@ jobs:
   stage:
     if: >-
       !cancelled() && github.run_attempt == 1 && github.repository == 'WalletAuthDev/cli' &&
-      github.ref == 'refs/heads/main' && needs.draft.result == 'success'
+      github.ref == 'refs/heads/main' && github.ref_protected && needs.draft.result == 'success'
     needs: [build, draft, recover]
     runs-on: ubuntu-24.04
     environment: npm-staging

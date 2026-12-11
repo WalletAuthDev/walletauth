@@ -514,10 +514,13 @@ On an ambiguous outcome, inspect GitHub's release state and the maintainer's npm
 ### Coordinated CLI repository workflow setup (US-006-04)
 
 The upstream synchronization workflow reads committed files selected by
-`distribution/cli/sync-manifest.json`. It preserves the CLI repository's
-workflows, README, license, and governance. A conflicting downstream edit or
-stale candidate requires reconciliation before another synchronization. The
-App has no branch-protection bypass.
+`distribution/cli/sync-manifest.json`. The two upstream-owned release
+templates, `publish-coordinated.yml` and `reconcile-release.yml`, are installed
+by the same protected CLI synchronization PR as the source. The CLI
+repository owns its CI workflow, other workflows, README, license, and
+governance. The adoption digest permits the first replacement of a known
+downstream workflow. Subsequent changes are checked against the recorded
+managed digest. Resolve any conflicting downstream edit before syncing.
 
 After review of the upstream workflow, configure the `cli-sync` environment in
 `WalletAuthDev/walletauth` for deployments from protected `main` only. Add
@@ -525,41 +528,49 @@ After review of the upstream workflow, configure the `cli-sync` environment in
 `WALLETAUTH_SYNC_APP_PRIVATE_KEY` environment secret. The App is installed on
 only `WalletAuthDev/cli` and `WalletAuthDev/skills`. The synchronization
 workflow requests a short-lived token only for `WalletAuthDev/cli`, with
-Contents and Pull requests permissions. To rotate the key, update the protected
+Contents and Pull requests permissions. Set the sync App's Workflows
+repository permission to Read and write and approve the installation update.
+The workflow requests that permission only when the synchronized change
+includes either managed workflow. The App stays outside branch-protection
+bypass lists. To rotate the key, update the protected
 environment secret with a new key, verify an authorized run, then revoke the
 old key in the App settings. To revoke access during an incident, suspend the
 installation and revoke the affected key.
 
-Install the separately reviewed `distribution/cli/downstream/ci.yml` and
-`distribution/cli/downstream/publish-coordinated.yml` templates in the CLI
-repository's `.github/workflows/` directory. Keep local `node_modules/` and
-`dist/` entries in its downstream-owned ignore file. Require the
-`WalletAuth CLI verification` check and require branches to be up to date
-before merging under `main` protection. Set the `npm-staging` environment to
-protected `main` with the designated maintainer reviewer. The stage-only npm
-Trusted Publisher for `walletauth-cli` must bind to that environment and
-`publish-coordinated.yml` in `WalletAuthDev/cli`. Verify the exact hosted
-permissions and reviewer configuration before the first coordinated version
-change.
+Keep the CLI repository's independent `ci.yml` and local `node_modules/` and
+`dist/` entries in its ignore file. On CLI `main`, require a pull request,
+GitHub Actions' `WalletAuth CLI verification` check, and an up-to-date branch.
+Enable **Allow auto-merge** in the CLI repository so synchronization can queue
+the exact PR for GitHub to merge after the rules pass. Configure `npm-staging`
+for deployments from `main` with no required reviewers. Bind the stage-only
+npm Trusted Publisher for `walletauth-cli` to that environment and
+`publish-coordinated.yml` in `WalletAuthDev/cli`. Keep the separate `release`
+environment's human approval for public GitHub promotion.
 
 The workflow prepares a candidate after a stable version increase. It verifies
 the selected package in an isolated prefix, runs the packaged CLI against the
 pinned test-server source, and attests the exact tarball and candidate manifest.
 The protected staging job verifies both attestations before requesting OIDC
-staging. A failed or ambiguous upload can leave a pending stage. Check the
+staging. The first release approval happens in npm after the maintainer has
+reviewed the receipt and tested the staged tarball. Use `npm stage view` and
+`npm stage download` with the receipt's stage ID. Compare the downloaded
+tarball's checksum with the candidate before testing it. Approval in npm
+requires 2FA. A failed or ambiguous upload can leave a pending stage. Check the
 registry and authenticated stage list before recovery. Rerunning the same run
 does not issue another staging request. The first local ownership bootstrap
 stage for `0.1.0` remains separate from the hosted release flow.
 
 If the original run completed with every staging job skipped, confirm the
-candidate has no pending stage with `npm stage list walletauth-cli`. The
-reviewed `publish-coordinated.yml` workflow can then be dispatched on `main`
-with the original `candidate_run` and its reviewed `tarball_sha256`. The
+candidate has no pending stage with `npm stage list walletauth-cli`. A reviewed
+`distribution/cli/staging-recovery.json` can name the original `candidate_run`,
+`tarball_sha256`, and `version` to recover. Once that request reaches CLI `main`,
+the CLI workflow dispatches the existing recovery against those exact inputs.
+A maintainer can also dispatch that recovery directly. The
 recovery job verifies the retained build and checks the original and prior
 recovery job history for possible staging attempts. The draft job verifies
 the complete GitHub draft with the repository permission GitHub requires to
-see draft releases. Both checks must pass before the existing `npm-staging`
-approval. The staging job rechecks the candidate and staging history before
+see draft releases. Both checks must pass before the `npm-staging` job runs.
+The staging job rechecks the candidate and staging history before
 submission. A failed or ambiguous attempt requires maintainer investigation.
 
 Recovery stages the retained tarball. Its receipt records the original
@@ -570,9 +581,8 @@ provenance of the run that staged it.
 
 ### Recover or complete a coordinated release
 
-Install the reviewed `distribution/cli/downstream/reconcile-release.yml`
-template in the CLI repository as `.github/workflows/reconcile-release.yml`.
-Keep its GitHub publication job in the existing protected `release`
+Synchronization installs the reviewed reconciliation workflow in the CLI
+repository. Keep its GitHub publication job in the existing protected `release`
 environment. Initialize the empty Skill catalog through its owner-reviewed
 bootstrap, then install `distribution/cli/downstream/skill-ci.yml` as a
 catalog-owned workflow. Require `WalletAuth Skill verification` and an
@@ -589,7 +599,7 @@ leaves the draft pending. Once a version is public, the reconciliation job
 checks its tarball and a cryptographically verified npm provenance statement
 for the expected workflow, source revision and run. It leaves a mismatched
 package, an unexpected latest tag or substituted GitHub assets for maintainer
-review. Recovery never stages or repackages the candidate.
+review. The reconciliation workflow uses the original staged candidate.
 
 After npm verification and protected approval, the publish job checks the
 complete matching GitHub draft with its draft-capable credential and publishes

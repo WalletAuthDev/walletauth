@@ -2,13 +2,57 @@
   "version": 1,
   "story": "US-006-04",
   "allowed": [
-    {"path": "distribution/cli/downstream/publish-coordinated.yml", "kind": "file"},
-    {"path": "distribution/cli/downstream/reconcile-release.yml", "kind": "file"},
-    {"path": "distribution/cli/scripts/reconcile-release.mjs", "kind": "file"},
-    {"path": "distribution/cli/tests/reconcile-release.test.mjs", "kind": "file"},
-    {"path": "distribution/cli/tests/standalone-candidate.test.mjs", "kind": "file"},
-    {"path": "docs/DEVELOPMENT.md", "kind": "file"},
-    {"path": "work/US-006-04/evidence.md", "kind": "file"},
-    {"path": "work/US-006-04/scope.json", "kind": "file"}
+    {
+      "path": ".github/workflows/sync-cli.yml",
+      "kind": "file"
+    },
+    {
+      "path": "backlog/US-006-04.md",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/downstream/publish-coordinated.yml",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/scripts/sync-source.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/staging-recovery.json",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/sync-manifest.json",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/tests/standalone-candidate.test.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/tests/sync-source.test.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "docs/DEVELOPMENT.md",
+      "kind": "file"
+    },
+    {
+      "path": "docs/PROJECT_STRUCTURE.md",
+      "kind": "file"
+    },
+    {
+      "path": "tests/test_ci.py",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-006-04/evidence.md",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-006-04/scope.json",
+      "kind": "file"
+    }
   ]
 }

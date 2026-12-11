@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -122,5 +123,53 @@ test('rejects symlinks, credential-like files and protected destinations', async
     paths: [{ source: 'cli', target: '.github/workflows', delete: true }],
   }));
   await assert.rejects(synchronize(source, target, commit(source)), /Invalid or overlapping/);
+  assert.equal(git(target, 'status', '--short'), '');
+});
+
+test('adopts only the reviewed workflow bytes and records subsequent ownership', async t => {
+  const { source, target } = await fixture(t);
+  const filename = 'reconcile-release.yml';
+  const template = 'distribution/cli/downstream/' + filename;
+  const workflow = '.github/workflows/' + filename;
+  const before = 'Observed malformed YAML\n';
+  const desired = 'name: Reconcile\n';
+  const adoptSha256 = createHash('sha256').update(before).digest('hex');
+  await write(source, manifestPath, JSON.stringify({ ...policy, paths: [
+    ...policy.paths, { source: template, target: workflow, delete: false, adoptSha256 },
+  ] }));
+  await write(source, template, desired);
+  const revision = commit(source);
+
+  await write(target, workflow, 'Unreviewed workflow\n');
+  commit(target);
+  await assert.rejects(synchronize(source, target, revision), /Unmanaged downstream file/);
+  assert.equal(git(target, 'status', '--short'), '');
+
+  await write(target, workflow, before);
+  commit(target);
+  const result = await synchronize(source, target, revision);
+  assert.ok(result.paths.includes(workflow));
+  assert.equal(await readFile(join(target, workflow), 'utf8'), desired);
+  assert.equal(await readFile(join(target, '.github/workflows/ci.yml'), 'utf8'), 'Downstream CI\n');
+  const state = JSON.parse(await readFile(join(target, '.walletauth-sync.json')));
+  assert.equal(state.files[workflow].sha256, createHash('sha256').update(desired).digest('hex'));
+  commit(target);
+  assert.equal((await synchronize(source, target, revision)).changed, false);
+
+  await write(target, workflow, before);
+  commit(target);
+  await assert.rejects(synchronize(source, target, revision), /Downstream changed managed path/);
+});
+
+test('only the two exact release template mappings may enter .github', async t => {
+  const { source, target } = await fixture(t);
+  const valid = { source: 'distribution/cli/downstream/publish-coordinated.yml',
+    target: '.github/workflows/publish-coordinated.yml', delete: false };
+  for (const replacement of [
+    { target: '.github/workflows/ci.yml' }, { source: 'cli/command.ts' }, { delete: true }, { adoptSha256: 'main' },
+  ]) {
+    await write(source, manifestPath, JSON.stringify({ ...policy, paths: [{ ...valid, ...replacement }] }));
+    await assert.rejects(synchronize(source, target, commit(source)), /Invalid or overlapping/);
+  }
   assert.equal(git(target, 'status', '--short'), '');
 });

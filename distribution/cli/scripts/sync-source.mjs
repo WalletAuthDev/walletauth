@@ -8,7 +8,11 @@ const statePath = '.walletauth-sync.json';
 const manifestPath = 'distribution/cli/sync-manifest.json';
 const safePath = /^[A-Za-z0-9_][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$/;
 const credential = /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----|\b(?:ghp_|github_pat_|npm_)[A-Za-z0-9_]{30,}\b|\b(?:sk-live-|sk-proj-)[A-Za-z0-9_-]{25,}\b/;
+const workflowNames = ['publish-coordinated.yml', 'reconcile-release.yml'];
+const workflowRule = rule => workflowNames.some(name => rule?.source === 'distribution/cli/downstream/' + name &&
+  rule.target === '.github/workflows/' + name && rule.delete === false);
 const validPath = value => typeof value === 'string' && safePath.test(value);
+const validDigest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const commitSha = /^[a-f0-9]{40}$/;
 const within = (file, prefix) => file === prefix || file.startsWith(prefix + '/');
@@ -24,8 +28,10 @@ function validatePolicy(policy) {
   }
 
   for (const [index, rule] of policy.paths.entries()) {
-    if (!validPath(rule.source) || !validPath(rule.target) || typeof rule.delete !== 'boolean' ||
-        policy.preserve.some(path => overlaps(path, rule.target)) ||
+    const isWorkflow = workflowRule(rule);
+    if (!validPath(rule.source) || (!isWorkflow && !validPath(rule.target)) || typeof rule.delete !== 'boolean' ||
+        (rule.adoptSha256 !== undefined && (!isWorkflow || !validDigest(rule.adoptSha256))) ||
+        policy.preserve.some(path => overlaps(path, rule.target) && !(path === '.github' && isWorkflow)) ||
         policy.paths.slice(0, index).some(other => overlaps(other.target, rule.target))) {
       throw new Error('Invalid or overlapping synchronization path. Check the manifest.');
     }
@@ -64,7 +70,8 @@ function readSnapshot(root, commit, policy) {
     if (!entries.length && !rule.delete) throw new Error('Required source path is missing: ' + rule.source);
     for (const entry of entries) {
       const match = /^(100644|100755) blob ([a-f\d]{40})\t(.+)$/.exec(entry);
-      if (!match || !validPath(match[3]) || !within(match[3], rule.source)) {
+      if (!match || !validPath(match[3]) || !within(match[3], rule.source) ||
+          (workflowRule(rule) && (match[3] !== rule.source || match[1] !== '100644'))) {
         throw new Error('Unsupported entry in managed source: ' + rule.source);
       }
       const relative = rule.target + match[3].slice(rule.source.length);
@@ -131,13 +138,16 @@ export async function synchronize(source, target, commit) {
     const rule = policy.paths.find(rule => within(path, rule.target));
     const old = recorded.get(path);
     const incoming = desired.get(path);
-    if (!validPath(path) || !rule || (recorded.has(path) && (
-        !/^[a-f\d]{64}$/.test(old?.sha256) || !['100644', '100755'].includes(old.mode)))) {
+    if (!rule || (!validPath(path) && !(workflowRule(rule) && path === rule.target)) ||
+        (recorded.has(path) && (!validDigest(old?.sha256) || !['100644', '100755'].includes(old.mode)))) {
       throw new Error('Unrecognized managed path: ' + path);
     }
     const current = await inspectFile(targetRoot, path);
     if (old && !same(old, current)) throw new Error('Downstream changed managed path: ' + path);
-    if (!old && current && !same(current, incoming)) throw new Error('Unmanaged downstream file would be replaced: ' + path);
+    const matchesAdoption = rule.adoptSha256 && current?.sha256 === rule.adoptSha256 && current.mode === incoming?.mode;
+    if (!old && current && !same(current, incoming) && !matchesAdoption) {
+      throw new Error('Unmanaged downstream file would be replaced: ' + path);
+    }
     if (!incoming && !rule.delete) throw new Error('Managed deletion is not authorized: ' + path);
     if (incoming) next.set(path, { sha256: incoming.sha256, mode: incoming.mode });
     if (!same(current, incoming)) edits.push({ path, current, incoming });
