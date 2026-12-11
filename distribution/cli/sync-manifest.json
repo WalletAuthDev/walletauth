@@ -22,6 +22,9 @@
     { "source": "distribution/cli/src", "target": "distribution/cli/src", "delete": true },
     { "source": "distribution/cli/tests/distribution.test.mjs", "target": "distribution/cli/tests/distribution.test.mjs", "delete": false },
     { "source": "distribution/cli/scripts/reconcile-release.mjs", "target": "distribution/cli/scripts/reconcile-release.mjs", "delete": false },
-    { "source": "distribution/cli/scripts/promote-skill.mjs", "target": "distribution/cli/scripts/promote-skill.mjs", "delete": false }
+    { "source": "distribution/cli/scripts/promote-skill.mjs", "target": "distribution/cli/scripts/promote-skill.mjs", "delete": false },
+    { "source": "distribution/cli/downstream/publish-coordinated.yml", "target": ".github/workflows/publish-coordinated.yml", "delete": false, "adoptSha256": "3a322bf05ed4f0df9ab92c372c5769211241be4cd76f21d578b49f6d18e9e2b1" },
+    { "source": "distribution/cli/downstream/reconcile-release.yml", "target": ".github/workflows/reconcile-release.yml", "delete": false, "adoptSha256": "ece54a0544c6a0f0a46e82c6089bd7d18f4a221f450837bc952821d9bb4d28bd" },
+    { "source": "distribution/cli/staging-recovery.json", "target": "distribution/cli/staging-recovery.json", "delete": true }
   ]
 }
