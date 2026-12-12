@@ -107,9 +107,15 @@ async function auditNpm(selection) {
   }
 }
 
-export async function verifyPublishedNpm(selection, { fetcher = fetch, audit = auditNpm } = {}) {
+export async function verifyPublishedNpm(selection, { fetcher = fetch, audit = auditNpm, pause = delay, attempts = 1 } = {}) {
   if (!stable.test(selection.version) || !/^[a-f0-9]{64}$/.test(selection.hash)) throw new Error('Invalid npm candidate selection.');
-  const result = await response(registry + '/' + packageName + '/' + selection.version, fetcher);
+  const versionUrl = registry + '/' + packageName + '/' + selection.version;
+  let result = await response(versionUrl, fetcher);
+  for (let attempt = 1; result.status === 404 && attempt < attempts; ++attempt) {
+    await result.body?.cancel();
+    await pause(60_000);
+    result = await response(versionUrl, fetcher);
+  }
   if (result.status === 404) return 'pending';
   const metadata = JSON.parse(await bytes(result));
   if (metadata.name !== packageName || metadata.version !== selection.version || metadata.dist?.tarball !== expectedUrl(selection.version)) {
@@ -333,7 +339,9 @@ export async function reconcile(mode, directory, selection, receiptPath, staging
   }
   const receipt = JSON.parse(await readFile(receiptPath));
   const staged = stageState(receipt, manifest);
-  const npm = await verifyPublishedNpm({ ...selection, staging: receipt.staging });
+  const npm = await verifyPublishedNpm({ ...selection, staging: receipt.staging }, {
+    attempts: mode === 'status' && selection['wait-for-npm'] ? 61 : 1,
+  });
   if (mode === 'publish') {
     if (npm !== 'verified' || github.status === 'absent' || github.missing.length) throw new Error('Publication needs verified npm bytes and a complete GitHub draft.');
     if (github.status === 'draft') {
@@ -358,6 +366,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const { positionals, values } = parseArgs({ allowPositionals: true, options: {
     source: { type: 'string' }, version: { type: 'string' }, run: { type: 'string' },
     hash: { type: 'string' }, receipt: { type: 'string' }, 'staging-run': { type: 'string' },
+    'wait-for-npm': { type: 'boolean' },
   } });
   const [mode, directory] = positionals;
   if (positionals.length !== 2 || !['draft', 'verify-draft', 'recover', 'status', 'publish', 'public'].includes(mode) ||
