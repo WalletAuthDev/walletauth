@@ -250,6 +250,7 @@ test('reconciliation cannot create a new npm stage and GitHub publication remain
   const inspect = workflow.split('\n  inspect:\n')[1].split('\n  publish:\n')[0];
   assert.match(inspect, /github\.repository == 'WalletAuthDev\/cli' && github\.ref == 'refs\/heads\/main'/);
   assert.match(inspect, /github\.event\.workflow_run\.conclusion == 'success'/);
+  assert.match(inspect, /github\.event\.workflow_run\.run_attempt == 1/);
   assert.match(inspect, /github\.event\.workflow_run\.head_repository\.full_name == github\.repository/);
   assert.match(inspect, /COMPLETED_RUN: \$\{\{ github\.event\.workflow_run\.id \}\}/);
   assert.match(inspect, /options\+=\(--wait-for-npm\)/);
