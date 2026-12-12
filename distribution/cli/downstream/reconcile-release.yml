@@ -227,13 +227,19 @@ jobs:
               --title "Promote WalletAuth Skill $VERSION" --body 'Promote the verified coordinated CLI release Skill snapshot.')
           fi
           test "$remote" = "$(gh pr view "$pr" --repo "$repository" --json headRefOid --jq .headRefOid)"
-          if gh api "repos/$repository/branches/main" |
-              jq -e '.protected and .protection.required_status_checks.strict and
-                ((.protection.required_status_checks.contexts // []) | index("WalletAuth Skill verification") != null)' >/dev/null; then
-            gh pr merge "$pr" --repo "$repository" --auto --merge --match-head-commit "$remote"
-          else
-            echo 'Required Skill protection was not verified. The pull request awaits manual review.'
+          if ! gh api "repos/$repository/rules/branches/main" |
+              jq -e 'any(.[]; .type == "pull_request") and any(.[];
+                .type == "required_status_checks" and .parameters.strict_required_status_checks_policy == true and
+                any(.parameters.required_status_checks[]?;
+                  .context == "WalletAuth Skill verification" and .integration_id == 15368))' >/dev/null; then
+            echo 'The Skill pull request rule and strict GitHub Actions check are required before enabling auto-merge.'
+            exit 0
           fi
+          if ! gh api "repos/$repository" | jq -e '.allow_auto_merge == true' >/dev/null; then
+            echo 'Enable Allow auto-merge in WalletAuthDev/skills settings to merge Skill promotion pull requests automatically.'
+            exit 0
+          fi
+          gh pr merge "$pr" --repo "$repository" --auto --merge --match-head-commit "$remote"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: catalog-status

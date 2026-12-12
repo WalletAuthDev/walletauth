@@ -586,8 +586,10 @@ repository. Keep its GitHub publication job in the existing protected `release`
 environment. Initialize the empty Skill catalog through its owner-reviewed
 bootstrap, then install `distribution/cli/downstream/skill-ci.yml` as a
 catalog-owned workflow. Require `WalletAuth Skill verification` and an
-up-to-date branch before auto-merge. Catalog CI starts on the first pull request
-containing a Skill publication record. The CLI repository's `skill-promotion`
+up-to-date branch in an active ruleset targeting `main`. Select GitHub Actions
+as the check source and enable **Allow auto-merge** in `WalletAuthDev/skills`.
+Catalog CI starts on the first pull request containing a Skill publication
+record. The CLI repository's `skill-promotion`
 environment holds `WALLETAUTH_SYNC_APP_ID` and the protected
 `WALLETAUTH_SYNC_APP_PRIVATE_KEY` secret. It may mint a token only for
 `WalletAuthDev/skills`. Keep the environment restricted to protected main.

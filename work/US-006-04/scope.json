@@ -7,6 +7,14 @@
       "kind": "file"
     },
     {
+      "path": "distribution/cli/downstream/reconcile-release.yml",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/tests/reconcile-release.test.mjs",
+      "kind": "file"
+    },
+    {
       "path": "docs/DEVELOPMENT.md",
       "kind": "file"
     },
