@@ -77,6 +77,29 @@ test('npm must be public with exact bytes, provenance and current stable tag', a
   await assert.rejects(verifyPublishedNpm(selection, { fetcher: fetcher({ latest: '0.1.2' }), audit }), /latest tag differs/);
 });
 
+test('the publication watcher polls the selected version and stops at its limit', async () => {
+  const versionUrl = registry + '/walletauth-cli/' + selection.version;
+  let reads = 0;
+  let pauses = 0;
+  const pause = async milliseconds => {
+    assert.equal(milliseconds, 60_000);
+    pauses += 1;
+  };
+  const audit = async () => ({ statement: statement(), identity });
+  const pending = async url => {
+    assert.equal(url, versionUrl);
+    return new Response(null, { status: 404 });
+  };
+  assert.equal(await verifyPublishedNpm(selection, { fetcher: pending, pause, attempts: 3 }), 'pending');
+  assert.equal(pauses, 2);
+
+  const registryFixture = fetcher();
+  const publishesLater = url => url === versionUrl && ++reads < 2 ? pending(url) : registryFixture(url);
+  assert.equal(await verifyPublishedNpm(selection, { fetcher: publishesLater, audit, pause, attempts: 3 }), 'verified');
+  assert.equal(reads, 2);
+  assert.equal(pauses, 3);
+});
+
 test('a verified signature alone cannot authorize a different workflow, source or run', async () => {
   const cases = [
     bundle => { bundle.identity += '-fork'; },
@@ -221,7 +244,17 @@ test('reconciliation cannot create a new npm stage and GitHub publication remain
   assert.notEqual(workflow.match(/^  group: (.+)$/m)[1], release.match(/^  group: (.+)$/m)[1]);
   const events = JSON.parse(workflow.match(/^on: (.+)$/m)[1]);
   assert.ok(events.schedule.length > 0);
-  assert.match(workflow, /if: github\.repository == 'WalletAuthDev\/cli' && github\.ref == 'refs\/heads\/main'/);
+  assert.deepEqual(events.workflow_run, {
+    workflows: [release.match(/^name: (.+)$/m)[1]], types: ['completed'], branches: ['main'],
+  });
+  const inspect = workflow.split('\n  inspect:\n')[1].split('\n  publish:\n')[0];
+  assert.match(inspect, /github\.repository == 'WalletAuthDev\/cli' && github\.ref == 'refs\/heads\/main'/);
+  assert.match(inspect, /github\.event\.workflow_run\.conclusion == 'success'/);
+  assert.match(inspect, /github\.event\.workflow_run\.run_attempt == 1/);
+  assert.match(inspect, /github\.event\.workflow_run\.head_repository\.full_name == github\.repository/);
+  assert.match(inspect, /COMPLETED_RUN: \$\{\{ github\.event\.workflow_run\.id \}\}/);
+  assert.match(inspect, /options\+=\(--wait-for-npm\)/);
+  assert.doesNotMatch(inspect, /\bwrite\b/);
   const publish = workflow.split('\n  publish:\n')[1].split('\n  catalog:\n')[0];
   assert.match(publish, /if: github\.ref_protected && needs\.inspect\.outputs\.npm == 'verified' &&/);
   assert.match(publish, /\(needs\.inspect\.outputs\.github == 'draft' \|\| needs\.inspect\.outputs\.github == 'absent'\)/);

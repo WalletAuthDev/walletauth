@@ -1,5 +1,6 @@
 name: Reconcile coordinated WalletAuth release
-on: {"schedule":[{"cron":"23 * * * *"}],"workflow_dispatch":{"inputs":{"run":{"description":"Exact coordinated staging run ID","required":true,"type":"string"}}}}
+run-name: ${{ github.event_name == 'workflow_run' && format('Reconcile staging run {0}', github.event.workflow_run.id) || 'Reconcile coordinated WalletAuth release' }}
+on: {"workflow_run":{"workflows":["Prepare and stage coordinated WalletAuth release"],"types":["completed"],"branches":["main"]},"schedule":[{"cron":"23 * * * *"}],"workflow_dispatch":{"inputs":{"run":{"description":"Exact coordinated staging run ID","required":true,"type":"string"}}}}
 permissions: {}
 concurrency:
   group: walletauth-release-reconciliation
@@ -7,8 +8,13 @@ concurrency:
 
 jobs:
   inspect:
-    if: github.repository == 'WalletAuthDev/cli' && github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'WalletAuthDev/cli' && github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.run_attempt == 1 &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-24.04
+    timeout-minutes: 70
     permissions:
       attestations: read
       actions: read
@@ -34,10 +40,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REQUESTED_RUN: ${{ inputs.run }}
+          COMPLETED_RUN: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
           repository=WalletAuthDev/cli
           run="$REQUESTED_RUN"
+          has_receipt() {
+            jq -e 'any(.artifacts[]; .name == "stage-receipt" and .expired == false)' >/dev/null
+          }
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
             runs=$(gh api "repos/$repository/actions/workflows/publish-coordinated.yml/runs?branch=main&per_page=25" \
               --jq '.workflow_runs[] | select(.run_attempt == 1 and .status == "completed" and
@@ -45,13 +55,22 @@ jobs:
             while read -r id; do
               [[ "$id" =~ ^[1-9][0-9]*$ ]] || continue
               artifacts=$(gh api "repos/$repository/actions/runs/$id/artifacts")
-              if jq -e 'any(.artifacts[]; .name == "stage-receipt" and .expired == false)' <<<"$artifacts" >/dev/null; then
+              if has_receipt <<<"$artifacts"; then
                 run="$id"
                 break
               fi
             done <<<"$runs"
             if [[ -z "$run" ]]; then
               echo 'No retained staging receipt was found in the recent workflow runs.'
+              exit 0
+            fi
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+            run="$COMPLETED_RUN"
+            [[ "$run" =~ ^[1-9][0-9]*$ ]]
+            artifacts=$(gh api "repos/$repository/actions/runs/$run/artifacts")
+            if ! has_receipt <<<"$artifacts"; then
+              echo 'The completed workflow has no retained staging receipt.'
               exit 0
             fi
           fi
@@ -91,9 +110,14 @@ jobs:
           set -euo pipefail
           version=$(jq -er .version selected/candidate/candidate.json)
           digest=$(jq -er --arg file "walletauth-cli-$version.tgz" '.files[$file]' selected/candidate/candidate.json)
+          options=()
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+            echo "Waiting up to one hour for walletauth-cli@$version to become public on npm."
+            options+=(--wait-for-npm)
+          fi
           node distribution/cli/scripts/reconcile-release.mjs status selected/candidate \
             --source "$SOURCE" --version "$version" --run "$RUN" --hash "$digest" \
-            --receipt selected/receipt/stage-receipt.json | tee reconcile-status.json
+            --receipt selected/receipt/stage-receipt.json "${options[@]}" | tee reconcile-status.json
           jq -r --arg version "$version" '"version=" + $version, "digest=" + .digest, "npm=" + .npm, "github=" + .github' \
             reconcile-status.json >>"$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

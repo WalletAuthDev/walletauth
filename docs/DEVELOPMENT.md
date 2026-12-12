@@ -629,10 +629,13 @@ environment holds `WALLETAUTH_SYNC_APP_ID` and the protected
 `WALLETAUTH_SYNC_APP_PRIVATE_KEY` secret. It may mint a token only for
 `WalletAuthDev/skills`. Keep the environment restricted to protected main.
 
-The staging workflow prepares a GitHub draft before uploading to npm. For
-recovery, manually dispatch reconciliation with the exact original staging run
-ID, or let the schedule inspect a retained run. A missing public npm version
-leaves the draft pending. Once a version is public, the reconciliation job
+The staging workflow prepares a GitHub draft before uploading to npm. A
+successful staging run starts reconciliation for its exact run ID. The
+read-only inspection waits up to one hour for npm publication. If approval
+comes later, scheduled reconciliation can pick up the retained receipt. For
+immediate recovery, manually dispatch reconciliation with the exact staging
+run ID. A missing public npm version leaves the draft pending. Once the
+version is public, the reconciliation job
 checks its tarball and a cryptographically verified npm provenance statement
 for the expected workflow, source revision and run. It leaves a mismatched
 package, an unexpected latest tag or substituted GitHub assets for maintainer
