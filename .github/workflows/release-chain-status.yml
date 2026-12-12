@@ -1,0 +1,20 @@
+name: WalletAuth release chain status
+on: {"schedule":[{"cron":"17,47 * * * *"}],"workflow_dispatch":{}}
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  status:
+    if: github.repository == 'WalletAuthDev/walletauth' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Report upstream, CLI, and Skill Actions status
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/check_release_chain.py

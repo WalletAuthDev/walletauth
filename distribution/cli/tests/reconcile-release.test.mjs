@@ -229,3 +229,17 @@ test('reconciliation cannot create a new npm stage and GitHub publication remain
   assert.match(catalog, /repositories: skills/);
   assert.doesNotMatch(workflow, /npm (?:publish|stage|dist-tag)|id-token: write/);
 });
+
+test('catalog auto-merge checks the active rules and matches the promoted head', async () => {
+  const workflow = await readFile(new URL('../downstream/reconcile-release.yml', import.meta.url), 'utf8');
+  const catalog = workflow.split('\n  catalog:\n')[1];
+  const rules = catalog.indexOf('gh api "repos/$repository/rules/branches/main"');
+  const merge = catalog.indexOf('gh pr merge "$pr" --repo "$repository" --auto --merge --match-head-commit "$remote"');
+  assert.ok(rules >= 0 && merge > rules);
+  const authorization = catalog.slice(rules, merge);
+  assert.match(authorization, /\.type == "pull_request"/);
+  assert.match(authorization, /\.parameters\.strict_required_status_checks_policy == true/);
+  assert.match(authorization, /\.context == "WalletAuth Skill verification" and \.integration_id == 15368/);
+  assert.match(authorization, /\.allow_auto_merge == true/);
+  assert.doesNotMatch(catalog, /--admin/);
+});

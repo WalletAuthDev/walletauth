@@ -586,8 +586,10 @@ repository. Keep its GitHub publication job in the existing protected `release`
 environment. Initialize the empty Skill catalog through its owner-reviewed
 bootstrap, then install `distribution/cli/downstream/skill-ci.yml` as a
 catalog-owned workflow. Require `WalletAuth Skill verification` and an
-up-to-date branch before auto-merge. Catalog CI starts on the first pull request
-containing a Skill publication record. The CLI repository's `skill-promotion`
+up-to-date branch in an active ruleset targeting `main`. Select GitHub Actions
+as the check source and enable **Allow auto-merge** in `WalletAuthDev/skills`.
+Catalog CI starts on the first pull request containing a Skill publication
+record. The CLI repository's `skill-promotion`
 environment holds `WALLETAUTH_SYNC_APP_ID` and the protected
 `WALLETAUTH_SYNC_APP_PRIVATE_KEY` secret. It may mint a token only for
 `WalletAuthDev/skills`. Keep the environment restricted to protected main.
@@ -610,6 +612,23 @@ waiting for required checks or review, leave the matching public CLI release
 in place and resume on the next reconciliation run. The run artifacts record
 npm, GitHub, installation and catalog observations. Resolve an incomplete
 release while the original assets and receipts are retained.
+
+### Monitor the release chain
+
+In `WalletAuthDev/walletauth`, open **Actions → WalletAuth release chain
+status**. GitHub schedules it at minutes 17 and 47 of each hour UTC. To check
+immediately, select **Run workflow** on `main`. The run summary shows the
+latest run of each active workflow in `walletauth`, `cli` and `skills`, any
+still-active runs among the five most recent for each workflow, and all jobs
+in those runs. Approval waits have their own status. Failed runs, failed jobs
+and API errors fail the monitor check. The monitor only reads Actions status.
+
+Follow a failed job's run link to diagnose it. Make code and synchronized
+workflow fixes in `WalletAuthDev/walletauth`. The reviewed upstream changes
+flow to `WalletAuthDev/cli`, and the CLI release workflow opens the catalog PR
+in `WalletAuthDev/skills`.
+
+### Coordinated release versioning and ownership
 
 The first locally built `walletauth-cli@0.1.0` was published as an npm-only
 bootstrap and has no npm build provenance. Its published bytes are immutable.
