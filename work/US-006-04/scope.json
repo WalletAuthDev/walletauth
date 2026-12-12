@@ -3,35 +3,7 @@
   "story": "US-006-04",
   "allowed": [
     {
-      "path": ".github/workflows/sync-cli.yml",
-      "kind": "file"
-    },
-    {
-      "path": "backlog/US-006-04.md",
-      "kind": "file"
-    },
-    {
-      "path": "distribution/cli/downstream/publish-coordinated.yml",
-      "kind": "file"
-    },
-    {
-      "path": "distribution/cli/scripts/sync-source.mjs",
-      "kind": "file"
-    },
-    {
-      "path": "distribution/cli/staging-recovery.json",
-      "kind": "file"
-    },
-    {
-      "path": "distribution/cli/sync-manifest.json",
-      "kind": "file"
-    },
-    {
-      "path": "distribution/cli/tests/standalone-candidate.test.mjs",
-      "kind": "file"
-    },
-    {
-      "path": "distribution/cli/tests/sync-source.test.mjs",
+      "path": ".github/workflows/release-chain-status.yml",
       "kind": "file"
     },
     {
@@ -39,7 +11,7 @@
       "kind": "file"
     },
     {
-      "path": "docs/PROJECT_STRUCTURE.md",
+      "path": "scripts/check_release_chain.py",
       "kind": "file"
     },
     {

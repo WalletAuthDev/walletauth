@@ -73,10 +73,18 @@ class WorkflowTests(unittest.TestCase):
         files.update((ROOT / ".github/workflows").glob("*.yaml"))
         release = ROOT / ".github/workflows/release-cli.yml"
         sync = ROOT / ".github/workflows/sync-cli.yml"
-        self.assertEqual(files, {ROOT / ".github/workflows/ci.yml", release, sync})
+        monitor = ROOT / ".github/workflows/release-chain-status.yml"
+        self.assertEqual(files, {ROOT / ".github/workflows/ci.yml", release, sync, monitor})
         release_triggers = triggers(release.read_text())
         self.assertEqual(set(release_triggers), {"workflow_dispatch"})
         self.assertFalse(release_triggers["workflow_dispatch"]["inputs"]["stage"]["default"])
+
+    def test_release_chain_monitor_is_scheduled_and_read_only(self):
+        monitor = (ROOT / ".github/workflows/release-chain-status.yml").read_text()
+        self.assertEqual(triggers(monitor), {"schedule": [{"cron": "17,47 * * * *"}], "workflow_dispatch": {}})
+        self.assertIn("github.repository == 'WalletAuthDev/walletauth' && github.ref == 'refs/heads/main'", monitor)
+        self.assertIn("python3 scripts/check_release_chain.py", monitor)
+        self.assertNotRegex(monitor, r"(?m)^\s+[a-z-]+:\s+write\s*$")
 
     def test_sync_is_limited_to_protected_main_and_the_cli_repository(self):
         sync = (ROOT / ".github/workflows/sync-cli.yml").read_text()

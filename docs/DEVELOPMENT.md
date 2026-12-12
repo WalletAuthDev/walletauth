@@ -611,6 +611,23 @@ in place and resume on the next reconciliation run. The run artifacts record
 npm, GitHub, installation and catalog observations. Resolve an incomplete
 release while the original assets and receipts are retained.
 
+### Monitor the release chain
+
+In `WalletAuthDev/walletauth`, open **Actions → WalletAuth release chain
+status**. GitHub schedules it at minutes 17 and 47 of each hour UTC. To check
+immediately, select **Run workflow** on `main`. The run summary shows the
+latest run of each active workflow in `walletauth`, `cli` and `skills`, any
+still-active runs among the five most recent for each workflow, and all jobs
+in those runs. Approval waits have their own status. Failed runs, failed jobs
+and API errors fail the monitor check. The monitor only reads Actions status.
+
+Follow a failed job's run link to diagnose it. Make code and synchronized
+workflow fixes in `WalletAuthDev/walletauth`. The reviewed upstream changes
+flow to `WalletAuthDev/cli`, and the CLI release workflow opens the catalog PR
+in `WalletAuthDev/skills`.
+
+### Coordinated release versioning and ownership
+
 The first locally built `walletauth-cli@0.1.0` was published as an npm-only
 bootstrap and has no npm build provenance. Its published bytes are immutable.
 Use a new coordinated version after hosted setup and review. Apply the same
