@@ -2,14 +2,12 @@
   "version": 1,
   "story": "US-006-05",
   "allowed": [
-    {"path": "backlog/STORY_MAP.md", "kind": "file"},
     {"path": "backlog/US-006-05.md", "kind": "file"},
-    {"path": "distribution/cli/downstream/reconcile-release.yml", "kind": "file"},
-    {"path": "distribution/cli/tests/reconcile-release.test.mjs", "kind": "file"},
-    {"path": "docs/DEVELOPMENT.md", "kind": "file"},
-    {"path": "work/US-006-04/evidence.md", "kind": "file"},
+    {"path": "distribution/cli/compatibility.json", "kind": "file"},
+    {"path": "distribution/cli/package-lock.json", "kind": "file"},
+    {"path": "distribution/cli/package.json", "kind": "file"},
+    {"path": "skills/walletauth/SKILL.md", "kind": "file"},
     {"path": "work/US-006-05/evidence.md", "kind": "file"},
-    {"path": "work/US-006-05/plan.md", "kind": "file"},
     {"path": "work/US-006-05/scope.json", "kind": "file"}
   ]
 }
