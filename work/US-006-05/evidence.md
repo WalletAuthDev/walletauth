@@ -38,3 +38,9 @@ Status: PASS
 - `WalletAuthDev` merged PR #34 at `2026-12-12T06:52:03Z` as `d59205026bb2ee8da04d6199de34a2146fd561a8` after both required checks passed. [Upstream PR](https://github.com/WalletAuthDev/walletauth/pull/34)
 - Synchronization run `48943857941` passed. The App merged CLI PR #12 as `a1f2f009f92e257d4e94aaf4978d0e57e729031c` at `2026-12-12T06:52:56Z` after CLI verification passed. The push checks also passed. [Sync run](https://github.com/WalletAuthDev/walletauth/actions/runs/48943857941) · [CLI PR](https://github.com/WalletAuthDev/cli/pull/12) · [CLI push checks](https://github.com/WalletAuthDev/cli/actions/runs/48943936760)
 - The Git blob for `.github/workflows/reconcile-release.yml` on CLI `main` matches the merged upstream template. The publish job uses `coordinated-release`, which allows only `main` and has no required reviewers. The CLI manifest remains at `0.1.1`.
+
+## 0.1.2 version-bump rehearsal
+
+- The proposed patch bumps the package, package lock, compatibility record and canonical Skill to `0.1.2`. The npm registry returned 404 for that version, and the CLI repository had no `v0.1.2` tag when checked.
+- Synchronized `4ba9e28f5c8172b972a9a71f43d0ed9a9e8171b7` into a disposable clone of CLI `main`. Local lint and typecheck passed. The coordinated candidate builder packed and verified `walletauth-cli-0.1.2.tgz` with its matching Skill, SBOM and security report. All four distribution tests passed, and offline `npm exec` reported `0.1.2`.
+- The harness, 21 release and synchronization fixtures, and upstream path-scope check passed. The rehearsal stayed local. The reviewed version bump must merge upstream before GitHub can stage the hosted candidate for the maintainer's npm test and approval.
