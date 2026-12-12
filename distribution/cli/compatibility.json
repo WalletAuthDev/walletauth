@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "cli": "0.1.1",
-  "skill": "0.1.1",
+  "cli": "0.1.2",
+  "skill": "0.1.2",
   "platform": "linux",
   "node": ">=22.22.0",
   "npmForInstallation": ">=10",
