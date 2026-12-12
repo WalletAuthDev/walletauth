@@ -8,7 +8,7 @@ Status: PASS
 - GitHub reports that `coordinated-release` has exactly one deployment branch rule, `main`, and no required reviewers. The older `release` environment still has required reviewers.
 - The baseline harness and 17 reconciliation and synchronization tests passed before implementation.
 - The implementation revision checked by the full local suite was `73d1b39fe97ed15664801050fe0932aadda67bc5`. Local verification used Node.js `22.23.5` and the Cloud environment's system Chromium through the existing Playwright override.
-- Hosted PR and CI have not been requested. They follow human approval of the finished result.
+- The maintainer approved `a931cc96890a43833235269a8b5c0c5ade9d7467` for upstream PR and CI. Both required checks passed on that exact revision. [Upstream CI](https://github.com/WalletAuthDev/walletauth/actions/runs/48943316073)
 
 ## Acceptance matrix
 
@@ -31,4 +31,10 @@ Status: PASS
 
 ## Known limitations
 
-- The new publication path has yet to run on GitHub. Check the synchronization after the upstream merge and the full hosted release on the next approved version bump.
+- The synchronized workflow is present on CLI `main`. Verify automatic publication and Skill promotion on the next approved version bump.
+
+## Human acceptance and synchronization
+
+- `WalletAuthDev` merged PR #34 at `2026-12-12T06:52:03Z` as `d59205026bb2ee8da04d6199de34a2146fd561a8` after both required checks passed. [Upstream PR](https://github.com/WalletAuthDev/walletauth/pull/34)
+- Synchronization run `48943857941` passed. The App merged CLI PR #12 as `a1f2f009f92e257d4e94aaf4978d0e57e729031c` at `2026-12-12T06:52:56Z` after CLI verification passed. The push checks also passed. [Sync run](https://github.com/WalletAuthDev/walletauth/actions/runs/48943857941) · [CLI PR](https://github.com/WalletAuthDev/cli/pull/12) · [CLI push checks](https://github.com/WalletAuthDev/cli/actions/runs/48943936760)
+- The Git blob for `.github/workflows/reconcile-release.yml` on CLI `main` matches the merged upstream template. The publish job uses `coordinated-release`, which allows only `main` and has no required reviewers. The CLI manifest remains at `0.1.1`.
