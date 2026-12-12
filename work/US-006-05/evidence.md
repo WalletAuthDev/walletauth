@@ -1,10 +1,34 @@
 # Verification evidence — US-006-05
 
-Status: NOT_RUN
+Status: PASS
 
 ## Context and provenance
 
 - `WalletAuthDev` approved the story as READY in chat on 2026-12-12 (Asia/Shanghai).
 - GitHub reports that `coordinated-release` has exactly one deployment branch rule, `main`, and no required reviewers. The older `release` environment still has required reviewers.
 - The baseline harness and 17 reconciliation and synchronization tests passed before implementation.
-- Hosted PR and CI follow human approval of the finished result.
+- The implementation revision checked by the full local suite was `73d1b39fe97ed15664801050fe0932aadda67bc5`. Local verification used Node.js `22.23.5` and the Cloud environment's system Chromium through the existing Playwright override.
+- Hosted PR and CI have not been requested. They follow human approval of the finished result.
+
+## Acceptance matrix
+
+| Criteria | Result | Evidence |
+| --- | --- | --- |
+| AC-01 | Existing path verified | The synchronization fixtures passed, and the live CLI rules require GitHub Actions' strict `WalletAuth CLI verification`. Upstream PR #33 and the resulting CLI PR #11 demonstrate the reviewed upstream merge and automatic downstream merge. The stable-version staging workflow is unchanged. |
+| AC-02 | Runbook checked and locally exercised | npm 11.21.1's download command writes the version and stage ID in the tarball filename. With the published `0.1.1` tarball as a fixture, the recorded SHA-256, embedded Skill extraction, isolated install, and `walletauth doctor --skill-version 0.1.1` all passed. No live stage was created. |
+| AC-03, AC-04 | Local checks passed | The workflow test asserts scheduled reconciliation, protected CLI `main`, verified npm, and the coordinated environment. It also checks the older publisher's `release` binding. GitHub confirms the new environment allows only `main` and has no reviewers. |
+| AC-05 | Existing path verified | The catalog tests passed. GitHub confirms the Skills ruleset requires strict `WalletAuth Skill verification` from GitHub Actions, and the repository allows auto-merge. |
+| AC-06 | Local checks passed | The reconciliation fixtures cover absent npm versions, mismatched provenance and bytes, incomplete or substituted draft assets, and idempotent catalog promotion. |
+
+## Verification
+
+- `bash scripts/verify.sh` exited 0. It passed 47 Python harness tests, 41 dependency fixtures, lint, typecheck, 379 application tests, the build, 91 Chromium tests, and the CLI release and packaging checks.
+- Workflow lint passed for `reconcile-release.yml` and `sync-cli.yml`. The complete diff passed the declared scope and whitespace checks.
+
+## Review
+
+- A fresh review of the complete diff confirmed that the CLI release template and its regression test are the only executable changes. The publish script still checks the exact npm tarball, provenance, staging receipt, and complete matching GitHub draft before promotion.
+
+## Known limitations
+
+- The new publication path has yet to run on GitHub. Check the synchronization after the upstream merge and the full hosted release on the next approved version bump.
