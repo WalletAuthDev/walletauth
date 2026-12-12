@@ -80,6 +80,8 @@ Frontend destinations likewise use explicit `bootstrap/`, `pages/`, `wallet-auth
 
 Proposed usable harness outcome: a maintainer adopts the convention without reorganizing existing code, approves a story and reviews its finished branch, and can distinguish a valid change from an unrelated edit or new private-feature dependency. Success requires allowed changes to pass and unauthorized/tampering fixtures to fail; existing host restrictions remain effective; the process requires no separate App or pre-edit path approval. [US-001-02](US-001-02.md) owns the detailed criteria and decisions, including gradual adoption. This is a separate enabling slice, not completion of the WalletGate evaluation release.
 
+The proposed [US-006-05 release follow-up](US-006-05.md) covers the coordinated CLI and Skill release. The maintainer merges the reviewed upstream PR and approves the tested CLI and Skill candidate in npm Staged Packages. The release workflows then publish through the CLI repository and promote the matching snapshot to the Skill catalog.
+
 ## Proposed minimal release
 
 - Usable end-to-end outcome: on a self-hosted evaluation instance, an owner registers and manages two distinct applications from the CLI after browser wallet approval; an end user signs in through either application with SIWE and explicit consent; each application receives the same canonical wallet-address subject through standard OIDC.

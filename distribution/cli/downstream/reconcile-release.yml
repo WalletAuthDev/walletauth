@@ -110,11 +110,11 @@ jobs:
           if-no-files-found: error
 
   publish:
-    # Read-only credentials may omit drafts. The protected job checks the exact draft again.
-    if: needs.inspect.outputs.npm == 'verified' && (needs.inspect.outputs.github == 'draft' || needs.inspect.outputs.github == 'absent')
+    # Read-only credentials may omit drafts. The publication job checks the exact draft again.
+    if: github.ref_protected && needs.inspect.outputs.npm == 'verified' && (needs.inspect.outputs.github == 'draft' || needs.inspect.outputs.github == 'absent')
     needs: inspect
     runs-on: ubuntu-24.04
-    environment: release
+    environment: coordinated-release
     permissions:
       attestations: read
       contents: write
@@ -131,7 +131,7 @@ jobs:
         with:
           name: reviewed-reconcile-inputs
           path: selected
-      - name: Publish the matching GitHub draft after protected approval
+      - name: Publish the matching GitHub draft after npm verification
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE: ${{ needs.inspect.outputs.source }}

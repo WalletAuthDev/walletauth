@@ -217,11 +217,16 @@ test('catalog publication preserves unrelated files, is idempotent, and refuses 
 test('reconciliation cannot create a new npm stage and GitHub publication remains protected', async () => {
   const workflow = await readFile(new URL('../downstream/reconcile-release.yml', import.meta.url), 'utf8');
   const release = await readFile(new URL('../downstream/publish-coordinated.yml', import.meta.url), 'utf8');
+  const manualRelease = await readFile(new URL('../downstream/publish.yml', import.meta.url), 'utf8');
   assert.notEqual(workflow.match(/^  group: (.+)$/m)[1], release.match(/^  group: (.+)$/m)[1]);
+  const events = JSON.parse(workflow.match(/^on: (.+)$/m)[1]);
+  assert.ok(events.schedule.length > 0);
+  assert.match(workflow, /if: github\.repository == 'WalletAuthDev\/cli' && github\.ref == 'refs\/heads\/main'/);
   const publish = workflow.split('\n  publish:\n')[1].split('\n  catalog:\n')[0];
-  assert.match(publish, /needs\.inspect\.outputs\.npm == 'verified'/);
+  assert.match(publish, /if: github\.ref_protected && needs\.inspect\.outputs\.npm == 'verified' &&/);
   assert.match(publish, /\(needs\.inspect\.outputs\.github == 'draft' \|\| needs\.inspect\.outputs\.github == 'absent'\)/);
-  assert.match(publish, /environment: release/);
+  assert.match(publish, /^    environment: coordinated-release$/m);
+  assert.match(manualRelease, /^    environment: release$/m);
   assert.match(publish, /contents: write/);
   assert.match(publish, /reconcile-release\.mjs publish/);
   const catalog = workflow.split('\n  catalog:\n')[1];

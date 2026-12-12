@@ -544,18 +544,53 @@ Enable **Allow auto-merge** in the CLI repository so synchronization can queue
 the exact PR for GitHub to merge after the rules pass. Configure `npm-staging`
 for deployments from `main` with no required reviewers. Bind the stage-only
 npm Trusted Publisher for `walletauth-cli` to that environment and
-`publish-coordinated.yml` in `WalletAuthDev/cli`. Keep the separate `release`
-environment's human approval for public GitHub promotion.
+`publish-coordinated.yml` in `WalletAuthDev/cli`. Configure `coordinated-release`
+with `main` as the only deployment branch and no required reviewers. The
+older manual publisher uses the separate `release` environment and its
+required reviewer.
 
 The workflow prepares a candidate after a stable version increase. It verifies
 the selected package in an isolated prefix, runs the packaged CLI against the
 pinned test-server source, and attests the exact tarball and candidate manifest.
 The protected staging job verifies both attestations before requesting OIDC
-staging. The first release approval happens in npm after the maintainer has
-reviewed the receipt and tested the staged tarball. Use `npm stage view` and
-`npm stage download` with the receipt's stage ID. Compare the downloaded
-tarball's checksum with the candidate before testing it. Approval in npm
-requires 2FA. A failed or ambiguous upload can leave a pending stage. Check the
+staging. The two human steps are merging the reviewed version-bump PR in
+`WalletAuthDev/walletauth` and approving the tested CLI and Skill together in
+npm Staged Packages.
+
+Download `stage-receipt.json` from the successful CLI staging run's
+`stage-receipt` artifact. From the directory containing that receipt, sign in
+to npm as the authorized maintainer and use npm 11.21.1 to inspect and
+download that exact stage:
+
+```bash
+stage_id=$(jq -er 'select(.status == "staged" and .package == "walletauth-cli") | .stageId' stage-receipt.json)
+version=$(jq -er .version stage-receipt.json)
+sha256=$(jq -er .sha256 stage-receipt.json)
+scratch=$(mktemp -d)
+cd "$scratch"
+npx --yes npm@11.21.1 stage view "$stage_id"
+npx --yes npm@11.21.1 stage download "$stage_id"
+tarball="walletauth-cli-$version-$stage_id.tgz"
+printf '%s  %s\n' "$sha256" "$tarball" | sha256sum --check --strict
+```
+
+Continue when the digest matches. Install the same tarball into an isolated
+prefix and extract its Skill:
+
+```bash
+npm install --global --ignore-scripts --prefix "$scratch/cli" "./$tarball"
+tar -xzf "$tarball" package/skills/walletauth
+export PATH="$scratch/cli/bin:$PATH"
+export XDG_STATE_HOME="$scratch/state"
+walletauth doctor --skill-version "$version"
+```
+
+In that test environment, load `package/skills/walletauth/SKILL.md` and its
+reference in the agent. Confirm it can use the matching CLI to follow the
+Skill against a test issuer, for example by inspecting a test identity. When
+both tests pass, approve that stage in npm Staged Packages with 2FA.
+
+A failed or ambiguous upload can leave a pending stage. Check the
 registry and authenticated stage list before recovery. Rerunning the same run
 does not issue another staging request. The first local ownership bootstrap
 stage for `0.1.0` remains separate from the hosted release flow.
@@ -582,8 +617,8 @@ provenance of the run that staged it.
 ### Recover or complete a coordinated release
 
 Synchronization installs the reviewed reconciliation workflow in the CLI
-repository. Keep its GitHub publication job in the existing protected `release`
-environment. Initialize the empty Skill catalog through its owner-reviewed
+repository. Its publication job runs on protected `main` in
+`coordinated-release`. Initialize the empty Skill catalog through its owner-reviewed
 bootstrap, then install `distribution/cli/downstream/skill-ci.yml` as a
 catalog-owned workflow. Require `WalletAuth Skill verification` and an
 up-to-date branch in an active ruleset targeting `main`. Select GitHub Actions
@@ -603,13 +638,13 @@ for the expected workflow, source revision and run. It leaves a mismatched
 package, an unexpected latest tag or substituted GitHub assets for maintainer
 review. The reconciliation workflow uses the original staged candidate.
 
-After npm verification and protected approval, the publish job checks the
-complete matching GitHub draft with its draft-capable credential and publishes
-it. The workflow verifies the public artifacts and exercises all four
+After npm approval and registry verification, scheduled reconciliation checks
+the complete matching GitHub draft with its draft-capable credential and
+publishes it automatically. GitHub schedules reconciliation at minute 23 of
+each hour UTC. The workflow verifies the public artifacts and exercises all four
 CLI installation methods in isolated directories. The catalog job uses the
-original tarball's Skill files in a separate pull request. If a catalog PR is
-waiting for required checks or review, leave the matching public CLI release
-in place and resume on the next reconciliation run. The run artifacts record
+original tarball's Skill files in a separate pull request and queues auto-merge
+under the strict verification rules. The run artifacts record
 npm, GitHub, installation and catalog observations. Resolve an incomplete
 release while the original assets and receipts are retained.
 
