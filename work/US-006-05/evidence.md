@@ -56,3 +56,9 @@ Status: PASS
 - The automatic watcher completed at `2026-12-12T12:23:09Z` with npm publication still pending. After the maintainer reported npm approval, the registry showed `0.1.3` published at `2026-12-12T15:23:35Z` with provenance and the original staged digest. A manual reconciliation dispatch used the same staging run and passed all three jobs. GitHub published `v0.1.3` at `2026-12-12T15:26:06Z`. [GitHub release](https://github.com/WalletAuthDev/cli/releases/tag/v0.1.3) · [Recovery reconciliation](https://github.com/WalletAuthDev/cli/actions/runs/48991273811)
 - The sync App merged Skills PR #3 as `a0cb54d458f4a7fd965a5a48fc8e3a4549f3292c` at `2026-12-12T15:27:13Z` after the required verification passed. The check on catalog `main` also passed, and a local byte comparison matched all three Skill files on `main` to the verified npm tarball. [Skills PR](https://github.com/WalletAuthDev/skills/pull/3) · [Catalog verification](https://github.com/WalletAuthDev/skills/actions/runs/48991495442)
 - The 16:23 UTC schedule was observed through 16:38 UTC. GitHub returned no new scheduled run in that window. The public release and catalog merge had already completed through the manual dispatch. [Reconciliation run history](https://github.com/WalletAuthDev/cli/actions/workflows/reconcile-release.yml)
+
+## 0.1.4 version-bump rehearsal
+
+- The package, package lock, compatibility record, and canonical Skill were bumped from `0.1.3` to `0.1.4`. The npm version and GitHub tag did not exist when checked.
+- The local sync from `d01577a8602ed5c5dec74888815775343b1a6cb5` into a disposable CLI checkout passed. The coordinated build produced a `0.1.4` tarball with the matching Skill. CLI lint, typecheck, all four distribution tests, and offline `npm exec` passed.
+- The harness, 22 release and synchronization tests, scope check, and diff whitespace check passed. The rehearsal created no hosted stage.
