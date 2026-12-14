@@ -1,6 +1,8 @@
 import copy
+from email.message import Message
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
 import json
 from pathlib import Path
 import subprocess
@@ -8,12 +10,14 @@ import sys
 from tempfile import TemporaryDirectory
 from threading import Thread
 import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
 from urllib.request import urlopen
 
 WEBSITE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(WEBSITE / "scripts"))
-from production import changed_urls
-from snapshot import inventory, read_manifest, transfer, verify
+from production import check, changed_urls
+from snapshot import ORIGIN, digest, inventory, read_manifest, transfer, verify
 
 CHROME = sys.argv.pop(1)
 
@@ -24,6 +28,31 @@ class QuietHandler(SimpleHTTPRequestHandler):
 
 
 class WebsiteTests(unittest.TestCase):
+    def test_production_check_rejects_retained_removed_content(self):
+        class PageResponse(BytesIO):
+            def __init__(self):
+                super().__init__(b"valid")
+                self.headers = Message()
+                self.headers["Content-Type"] = "text/html"
+
+            def geturl(self):
+                return ORIGIN + "/"
+
+        current = {"files": {"index.html": digest(b"valid")}}
+        previous = {"files": {"index.html": digest(b"old"), "retired/index.html": digest(b"retired")}}
+
+        def removed(url, **_):
+            if url.endswith("/retired/"):
+                raise HTTPError(url, 404, "Not Found", None, None)
+            return PageResponse()
+
+        with patch("production.urlopen", side_effect=removed):
+            check(ORIGIN, current, previous)
+        with patch("production.urlopen", side_effect=lambda url, **_: PageResponse()):
+            with self.assertRaisesRegex(ValueError, "Removed content is still served"):
+                check(ORIGIN, current, previous)
+        self.assertIn(ORIGIN + "/retired/", changed_urls(previous, current))
+
     def test_deterministic_snapshot_transfer_and_crawler_access(self):
         with TemporaryDirectory() as directory:
             scratch = Path(directory)

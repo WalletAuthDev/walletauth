@@ -37,6 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
+          fetch-depth: 2
           persist-credentials: false
       - name: Reject superseded destination snapshots
         run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
@@ -46,12 +47,18 @@ jobs:
         env:
           DEPLOYED_URL: ${{ steps.deployment.outputs.page_url }}
         run: |
-          python3 .github/scripts/production.py verify
+          set -euo pipefail
+          options=()
+          if git cat-file -e HEAD^:publication-manifest.json 2>/dev/null; then
+            git show HEAD^:publication-manifest.json > "$RUNNER_TEMP/previous-publication.json"
+            options+=(--previous "$RUNNER_TEMP/previous-publication.json")
+          fi
+          python3 .github/scripts/production.py verify "${options[@]}"
           echo "Verified source $(jq -er .source.revision publication-manifest.json) at destination $GITHUB_SHA, deployment $DEPLOYED_URL." >> "$GITHUB_STEP_SUMMARY"
 
   notify-search:
     needs: deploy
-    if: github.repository == 'WalletAuthDev/walletauthdev.github.io' && github.ref == 'refs/heads/main'
+    if: github.repository == 'WalletAuthDev/walletauthdev.github.io' && github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-24.04
     permissions:
       contents: read

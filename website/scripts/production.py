@@ -3,12 +3,13 @@ import argparse
 import json
 from pathlib import Path
 import time
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from snapshot import ORIGIN, digest, read_manifest, require, verify
 
 
-def check(hosted, site, manifest):
+def check(hosted, manifest, previous):
     for path, checksum in manifest["files"].items():
         public_path = path.removesuffix("index.html") if path.endswith("index.html") else path
         with urlopen(f"{hosted}/{public_path}", timeout=12) as response:
@@ -20,6 +21,15 @@ def check(hosted, site, manifest):
             require(digest(response.read(4 * 1024 * 1024)) == checksum, f"Published bytes differ: {path}")
     with urlopen(hosted.replace("https://", "http://") + "/", timeout=12) as response:
         require(response.geturl() == hosted + "/", "Production HTTP must redirect to the canonical TLS URL")
+    removed = previous.get("files", {}).keys() - manifest["files"].keys()
+    for path in sorted(removed):
+        public_path = path.removesuffix("index.html") if path.endswith("index.html") else path
+        try:
+            with urlopen(f"{hosted}/{public_path}", timeout=12):
+                raise ValueError(f"Removed content is still served: {path}")
+        except HTTPError as error:
+            if error.code not in {404, 410}:
+                raise
 
 
 def changed_urls(previous, current):
@@ -56,12 +66,13 @@ if __name__ == "__main__":
     args = parser.parse_args()
     manifest = read_manifest(args.manifest)
     verify(args.site, manifest)
+    previous = read_manifest(args.previous) if args.previous else {}
     if args.mode == "notify":
-        notify(args.site, read_manifest(args.previous) if args.previous else {}, manifest)
+        notify(args.site, previous, manifest)
     else:
         for attempt in range(4):
             try:
-                check(ORIGIN, args.site, manifest)
+                check(ORIGIN, manifest, previous)
                 break
             except (OSError, ValueError):
                 if attempt == 3:
