@@ -1,0 +1,102 @@
+name: Publish verified WalletAuth website
+on: {"push":{"branches":["main"],"paths":["website/**",".github/workflows/website-release.yml"]},"repository_dispatch":{"types":["walletauth-public-knowledge-changed"]},"schedule":[{"cron":"37 4 * * *"}],"workflow_dispatch":{"inputs":{"restore":{"description":"Optional retained Pages commit SHA to restore","required":false,"type":"string"}}}}
+permissions: {}
+concurrency:
+  group: walletauth-website-publication
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'WalletAuthDev/walletauth' && github.ref == 'refs/heads/main' && github.ref_protected && vars.WEBSITE_PUBLICATION_POLICY == 'P2-v1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22.23.3'
+          package-manager-cache: false
+      - name: Verify authoritative release state and build one snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESTORE: ${{ inputs.restore }}
+        run: |
+          set -euo pipefail
+          test -z "$(git status --porcelain)"
+          npm install --global --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/ npm@11.21.1
+          node website/scripts/resolve-release.mjs > "$RUNNER_TEMP/release.json"
+          if [[ -n "$RESTORE" ]]; then
+            [[ "$RESTORE" =~ ^[0-9a-f]{40}$ ]]
+            git clone --branch main https://github.com/WalletAuthDev/walletauthdev.github.io.git "$RUNNER_TEMP/retained"
+            git -C "$RUNNER_TEMP/retained" merge-base --is-ancestor "$RESTORE" HEAD
+            git -C "$RUNNER_TEMP/retained" checkout --detach "$RESTORE"
+            retained="$RUNNER_TEMP/retained"
+            python3 website/scripts/snapshot.py verify "$retained/site" "$retained/publication-manifest.json"
+            diff <(jq -S . "$RUNNER_TEMP/release.json") <(jq -S .release "$retained/publication-manifest.json")
+            jq -e --arg expected "$(sha256sum website/sources/policy.json | cut -d' ' -f1)" \
+              '.inputs.publicationPolicy == $expected' "$retained/publication-manifest.json" >/dev/null
+            mkdir "$RUNNER_TEMP/publication"
+            cp -a "$retained/site" "$retained/publication-manifest.json" "$RUNNER_TEMP/publication/"
+          else
+            bash website/scripts/install-hugo.sh "$RUNNER_TEMP/website-tools"
+            export PATH="$RUNNER_TEMP/website-tools:$PATH"
+            npm ci --prefix website --ignore-scripts --no-audit --no-fund
+            python3 website/scripts/site.py "$RUNNER_TEMP/publication" --revision "$GITHUB_SHA" --release "$RUNNER_TEMP/release.json"
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: website-publication
+          path: ${{ runner.temp }}/publication
+          if-no-files-found: error
+
+  transfer:
+    needs: build
+    if: github.repository == 'WalletAuthDev/walletauth' && github.ref == 'refs/heads/main' && github.ref_protected && vars.WEBSITE_PUBLICATION_POLICY == 'P2-v1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: website-publication
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: website-publication
+          path: ${{ runner.temp }}/publication
+      - name: Verify the exact generated artifact before minting publication credentials
+        run: python3 website/scripts/snapshot.py verify "$RUNNER_TEMP/publication/site" "$RUNNER_TEMP/publication/publication-manifest.json"
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        id: publish-token
+        with:
+          app-id: ${{ vars.WEBSITE_APP_ID }}
+          private-key: ${{ secrets.WEBSITE_APP_PRIVATE_KEY }}
+          owner: WalletAuthDev
+          repositories: walletauthdev.github.io
+          permission-contents: write
+      - name: Transfer generated files by normal forward commit
+        env:
+          GH_TOKEN: ${{ steps.publish-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          publication="$RUNNER_TEMP/publication"
+          destination="$RUNNER_TEMP/pages"
+          git clone --branch main https://github.com/WalletAuthDev/walletauthdev.github.io.git "$destination"
+          test -f "$destination/.github/workflows/deploy-pages.yml"
+          result=$(python3 website/scripts/snapshot.py transfer "$publication/site" "$publication/publication-manifest.json" --destination "$destination")
+          if [[ "$result" == unchanged ]]; then
+            echo 'The exact publication is already in the destination. A failed deployment can be retried there.'
+            exit 0
+          fi
+          git -C "$destination" add --all -- site publication-manifest.json
+          git -C "$destination" diff --cached --check
+          git -C "$destination" -c user.name='WalletAuth Website Publisher' -c user.email='walletauth-website[bot]@users.noreply.github.com' commit -m "Publish verified website from $GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          git -C "$destination" -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:refs/heads/main
+          echo "Source $GITHUB_SHA transferred to Pages commit $(git -C "$destination" rev-parse HEAD)." >> "$GITHUB_STEP_SUMMARY"

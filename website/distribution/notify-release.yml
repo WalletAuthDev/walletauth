@@ -1,0 +1,22 @@
+name: Signal a verified Skill catalog update
+on: {"workflow_run":{"workflows":["WalletAuth Skill catalog checks"],"types":["completed"],"branches":["main"]}}
+permissions: {}
+
+jobs:
+  signal:
+    if: github.repository == 'WalletAuthDev/skills' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && vars.WEBSITE_PUBLICATION_POLICY == 'P2-v1'
+    runs-on: ubuntu-24.04
+    environment: website-release-signal
+    steps:
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        id: signal-token
+        with:
+          app-id: ${{ vars.WEBSITE_SIGNAL_APP_ID }}
+          private-key: ${{ secrets.WEBSITE_SIGNAL_PRIVATE_KEY }}
+          owner: WalletAuthDev
+          repositories: walletauth
+          permission-contents: write
+      - name: Request independent verification upstream
+        env:
+          GH_TOKEN: ${{ steps.signal-token.outputs.token }}
+        run: gh api --method POST repos/WalletAuthDev/walletauth/dispatches -f event_type=walletauth-public-knowledge-changed

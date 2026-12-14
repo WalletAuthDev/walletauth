@@ -82,6 +82,8 @@ Proposed usable harness outcome: a maintainer adopts the convention without reor
 
 The proposed [US-006-05 release follow-up](US-006-05.md) covers the coordinated CLI and Skill release. The maintainer merges the reviewed upstream PR and approves the tested CLI and Skill candidate in npm Staged Packages. The release workflows then publish through the CLI repository and promote the matching snapshot to the Skill catalog.
 
+[US-006-06](US-006-06.md) adds the WalletAuth public knowledge journey. An agent can evaluate supported tasks, find the matching CLI and official Skill, and check their provenance before authorized use. The maintenance path produces an independently versioned, verified static snapshot.
+
 ## Proposed minimal release
 
 - Usable end-to-end outcome: on a self-hosted evaluation instance, an owner registers and manages two distinct applications from the CLI after browser wallet approval; an end user signs in through either application with SIWE and explicit consent; each application receives the same canonical wallet-address subject through standard OIDC.

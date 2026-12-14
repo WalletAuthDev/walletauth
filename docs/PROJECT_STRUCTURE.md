@@ -26,6 +26,10 @@ Document the intended structure and proposed paths on the story branch before im
 
 The skeleton below describes the adopted US-001-05 layout. Entries marked `[future]` remain documentation-only destinations. The historical mapping explains earlier records without changing their results.
 
+## WalletAuth website ownership
+
+`website/` owns the static public knowledge site. Its `content/` holds task and technical guides, `layouts/` and `static/` own Hugo presentation, `sources/` defines the eligible publication inputs, and `scripts/` and `tests/` build and verify snapshots. `website/distribution/` owns the canonical Pages workflow templates. The root GitHub Actions entry point orchestrates publication. The existing CLI, Skill, and server own behavior and release artifacts that the website references. The separate Pages repository retains generated snapshots and deployment infrastructure. The [scope manifest](../work/US-006-06/scope.json) lists the approved paths.
+
 ## WalletAuth CLI and skill ownership
 
 ```text

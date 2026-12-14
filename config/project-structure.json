@@ -158,7 +158,8 @@
     "root_files": "Package/lock, tool and entry configuration, environment templates, README, license/ignore files and AGENTS instructions; individual files still require approved scope",
     "cli": "Linux management CLI; HTTP-only domain with secure local credentials",
     "distribution": "Standalone package assembly and verification; bundles the deterministic CLI and includes canonical skill files",
-    "skills": "Canonical, standalone product Agent Skill source"
+    "skills": "Canonical, standalone product Agent Skill source",
+    "website": "Hugo public documentation, static generation, verification, and Pages publication"
   },
   "root_files": [
     ".env.example",

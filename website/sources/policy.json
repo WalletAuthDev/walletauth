@@ -1,0 +1,19 @@
+{
+  "version": "P2-v1",
+  "origin": "https://walletauth.dev",
+  "source": "WalletAuthDev/walletauth",
+  "publication": "WalletAuthDev/walletauthdev.github.io",
+  "cli": "WalletAuthDev/cli",
+  "skill": "WalletAuthDev/skills",
+  "package": "walletauth-cli",
+  "issuerAvailability": "enabled local and test deployments",
+  "publicInputs": {
+    "WalletAuthDev/walletauth": ["website/content"],
+    "WalletAuthDev/cli": ["candidate.json", "checksums.sha256", "sbom.spdx.json", "security.json", "walletauth-cli-<version>.tgz"],
+    "WalletAuthDev/skills": ["skills/walletauth-release.json", "skills/walletauth/LICENSE", "skills/walletauth/SKILL.md", "skills/walletauth/references/workflow.md"]
+  },
+  "withdrawnVersions": [],
+  "wellKnown": [],
+  "llmsProposal": "https://github.com/AnswerDotAI/llms-txt/tree/005066e8407ace48dc533f188e85133ae4623242",
+  "llmsTokenBudget": 2000
+}
