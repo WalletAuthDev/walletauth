@@ -95,7 +95,11 @@ jobs:
             exit 0
           fi
           git -C "$destination" add --all -- site publication-manifest.json
-          git -C "$destination" diff --cached --check
+          changed=$(git -C "$destination" diff --cached --name-only)
+          if grep -Ev '^(site/|publication-manifest\.json$)' <<<"$changed"; then
+            echo 'Refusing a change outside the generated publication paths.' >&2
+            exit 1
+          fi
           git -C "$destination" -c user.name='WalletAuth Website Publisher' -c user.email='walletauth-website[bot]@users.noreply.github.com' commit -m "Publish verified website from $GITHUB_SHA"
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
           git -C "$destination" -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:refs/heads/main
