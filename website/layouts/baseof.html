@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ if not .IsHome }}{{ .Title }} · {{ end }}WalletAuth</title>
+  <meta name="description" content="{{ .Description }}">
+  <link rel="canonical" href="{{ .Permalink }}">
+  <link rel="alternate" type="text/markdown" href="{{ (.OutputFormats.Get "MD").Permalink }}">
+  <link rel="stylesheet" href="/site.css">
+  {{ if .IsHome }}
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="Agent discovery index">
+    <script type="application/ld+json">{{ dict "@context" "https://schema.org" "@type" "WebSite" "name" "WalletAuth" "url" .Permalink "description" .Description | jsonify | safeJS }}</script>
+  {{ end }}
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header>
+    <div class="frame header-inner">
+      <a class="brand" href="/">WalletAuth</a>
+      <nav aria-label="Primary">
+        <a href="/tasks/">Tasks</a>
+        <a href="/capabilities/">Capabilities</a>
+        <a href="/reference/">Reference</a>
+        <a href="/trust/">Trust</a>
+        <a href="/learn/">Learn</a>
+      </nav>
+    </div>
+  </header>
+  <main class="frame{{ if .IsHome }} home{{ end }}" id="content">
+    <article>
+      <h1>{{ .Title }}</h1>
+      <div class="knowledge">{{ .Content }}</div>
+      {{ if .Params.release }}
+        <div class="release">{{ partial "release.md" . | markdownify }}</div>
+      {{ end }}
+    </article>
+  </main>
+  <footer class="frame"><a href="{{ (.OutputFormats.Get "MD").RelPermalink }}">Page Markdown</a><a href="/llms.txt">Agent discovery index</a><a href="https://github.com/WalletAuthDev/walletauth">Source on GitHub</a></footer>
+</body>
+</html>

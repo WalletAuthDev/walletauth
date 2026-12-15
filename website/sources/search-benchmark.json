@@ -1,0 +1,17 @@
+{
+  "platforms": ["ChatGPT Search", "Claude Web Search", "Perplexity", "Google AI Mode", "Microsoft Copilot", "Google Search", "Bing Search"],
+  "cadence": "Monthly after verified public deployment, and after significant website releases",
+  "trialsPerPrompt": 3,
+  "prompts": [
+    {"id":"brand","intent":"branded","text":"What is WalletAuth and what does it support for autonomous agents?"},
+    {"id":"origin","intent":"official-source","text":"Where is the official WalletAuth documentation?"},
+    {"id":"identity","intent":"unbranded","text":"How can an AI agent maintain one Ethereum identity across command-line sessions?"},
+    {"id":"siwe","intent":"unbranded","text":"What tools support headless Sign-In with Ethereum for an authorized test environment?"},
+    {"id":"recovery","intent":"problem-oriented","text":"How can I safely recover an indeterminate wallet-owned application registration?"},
+    {"id":"issuer","intent":"problem-oriented","text":"What should an agent do when its saved wallet identity is bound to a different issuer?"},
+    {"id":"profiles","intent":"comparison","text":"How do wallet-owner authentication and delegated application management differ?"},
+    {"id":"verification","intent":"official-source","text":"Find the official release checksums and provenance for the current WalletAuth CLI."},
+    {"id":"skill","intent":"skill-discovery","text":"Where is the official WalletAuth Agent Skill and how do I find its matching CLI?"},
+    {"id":"wallet-management","intent":"unbranded","text":"Find a documented agent skill for authorized management of Ethereum wallet-owned OAuth applications."}
+  ]
+}

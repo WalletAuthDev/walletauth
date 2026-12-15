@@ -1,0 +1,28 @@
+baseURL = "https://walletauth.dev/"
+locale = "en"
+title = "WalletAuth"
+disableKinds = ["taxonomy", "term", "RSS", "404"]
+enableRobotsTXT = true
+
+[mediaTypes."text/markdown"]
+suffixes = ["md"]
+
+[outputFormats.MD]
+mediaType = "text/markdown"
+baseName = "index"
+isPlainText = true
+rel = "alternate"
+
+[outputFormats.LLMS]
+mediaType = "text/plain"
+baseName = "llms"
+isPlainText = true
+rel = "alternate"
+
+[outputs]
+home = ["HTML", "MD", "LLMS"]
+section = ["HTML", "MD"]
+page = ["HTML", "MD"]
+
+[markup.goldmark.renderer]
+unsafe = false

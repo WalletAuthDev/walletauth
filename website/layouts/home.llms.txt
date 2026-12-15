@@ -1,0 +1,20 @@
+# WalletAuth
+
+> WalletAuth provides Ethereum wallet identity, SIWE authentication, and authorized application management. The autonomous agent profile requires an explicitly enabled local or test issuer.
+
+## Evaluate
+
+- [Capabilities](https://walletauth.dev/capabilities/index.md): Existing capabilities and availability.
+- [Tasks](https://walletauth.dev/tasks/index.md): Objectives, prerequisites, and verification.
+- [Limitations](https://walletauth.dev/trust/limitations/index.md): Supported scope and stopping conditions.
+
+## Adopt
+
+- [Official Skill](https://walletauth.dev/reference/skill/index.md): Find the released Skill and matching CLI, and verify the files.
+- [CLI reference](https://walletauth.dev/reference/cli/index.md): Four approved CLI consumption methods.
+- [Release evidence](https://walletauth.dev/trust/releases/index.md): Verified public release status.
+
+## Optional
+
+- [Protocols](https://walletauth.dev/reference/protocols/index.md): SIWE, OIDC and issuer boundaries.
+- [Security](https://walletauth.dev/trust/security/index.md): Protected credentials and trusted origins.

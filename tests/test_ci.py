@@ -74,7 +74,8 @@ class WorkflowTests(unittest.TestCase):
         release = ROOT / ".github/workflows/release-cli.yml"
         sync = ROOT / ".github/workflows/sync-cli.yml"
         monitor = ROOT / ".github/workflows/release-chain-status.yml"
-        self.assertEqual(files, {ROOT / ".github/workflows/ci.yml", release, sync, monitor})
+        website_release = ROOT / ".github/workflows/website-release.yml"
+        self.assertEqual(files, {ROOT / ".github/workflows/ci.yml", release, sync, monitor, website_release})
         release_triggers = triggers(release.read_text())
         self.assertEqual(set(release_triggers), {"workflow_dispatch"})
         self.assertFalse(release_triggers["workflow_dispatch"]["inputs"]["stage"]["default"])
@@ -85,6 +86,19 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("github.repository == 'WalletAuthDev/walletauth' && github.ref == 'refs/heads/main'", monitor)
         self.assertIn("python3 scripts/check_release_chain.py", monitor)
         self.assertNotRegex(monitor, r"(?m)^\s+[a-z-]+:\s+write\s*$")
+
+    def test_website_write_credentials_require_protected_main_and_approved_policy(self):
+        website = (ROOT / ".github/workflows/website-release.yml").read_text()
+        self.assertEqual(set(triggers(website)), {"push", "repository_dispatch", "schedule", "workflow_dispatch"})
+        build, transfer = website.split("\n  transfer:\n", 1)
+        for job in (build, transfer):
+            self.assertIn("github.ref == 'refs/heads/main' && github.ref_protected", job)
+            self.assertIn("vars.WEBSITE_PUBLICATION_POLICY == 'P2-v1'", job)
+        self.assertNotIn("WEBSITE_APP_PRIVATE_KEY", build)
+        self.assertIn("environment: website-publication", transfer)
+        self.assertIn("repositories: walletauthdev.github.io", transfer)
+        self.assertLess(transfer.index("snapshot.py verify"), transfer.index("WEBSITE_APP_PRIVATE_KEY"))
+        self.assertNotIn("--force", transfer)
 
     def test_sync_is_limited_to_protected_main_and_the_cli_repository(self):
         sync = (ROOT / ".github/workflows/sync-cli.yml").read_text()

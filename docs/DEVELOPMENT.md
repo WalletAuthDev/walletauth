@@ -686,3 +686,7 @@ catalog-specific installation. Verify independent install, lint, build, tests
 and candidate preparation in an isolated checkout before switching ownership.
 The CLI package, executable and Trusted Publisher binding stay in the same
 repository. No production transfer is part of US-006-04.
+
+## WalletAuth public knowledge website
+
+The [website runbook](../website/README.md) covers Hugo development, local checks, and the separately authorized Pages setup. Run `bash website/scripts/verify.sh` for the website-focused checks. The existing `bash scripts/verify.sh` entry point includes them with the application and CLI checks.
