@@ -1,0 +1,6 @@
+<link rel="alternate" type="text/markdown" href="{{ (.OutputFormats.Get "MD").Permalink }}">
+<link rel="stylesheet" href="/site.css">
+{{ if .IsHome }}
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="Agent discovery index">
+  <script type="application/ld+json">{{ dict "@context" "https://schema.org" "@type" "WebSite" "name" "WalletAuth" "url" .Permalink "description" .Description | jsonify | safeJS }}</script>
+{{ end }}

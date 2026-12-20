@@ -26,3 +26,69 @@ page = ["HTML", "MD"]
 
 [markup.goldmark.renderer]
 unsafe = false
+
+[[module.mounts]]
+source = "content"
+target = "content"
+
+[[module.mounts]]
+source = "knowledge/public"
+target = "content"
+
+[[cascade]]
+type = "docs"
+
+[[menu.main]]
+name = "Overview"
+url = "/"
+weight = 10
+
+[[menu.main]]
+name = "Get Started"
+pageRef = "/get-started"
+weight = 20
+
+[[menu.main]]
+name = "Capabilities"
+pageRef = "/capabilities"
+weight = 30
+
+[[menu.main]]
+name = "Tasks"
+pageRef = "/tasks"
+weight = 40
+
+[[menu.main]]
+name = "Reference"
+pageRef = "/reference"
+weight = 50
+
+[[menu.main]]
+name = "Search"
+weight = 60
+params = { type = "search" }
+
+[params]
+description = "Ethereum wallet identity, authentication and authorized OAuth application management."
+
+[params.theme]
+default = "system"
+displayToggle = true
+
+[params.footer]
+enable = true
+displayCopyright = false
+displayPoweredBy = false
+
+[params.page]
+displayPagination = false
+
+[params.search.flexsearch]
+js = "js/flexsearch.bundle.min.js"
+
+[params.highlight.copy]
+enable = true
+display = "always"
+
+[params.navbar]
+displayLogo = false

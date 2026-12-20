@@ -4,7 +4,7 @@ Status: PASS
 
 ## Provenance
 
-- WalletAuthDev supplied the complete story and explicitly approved implementation on 2026-12-15 (Asia/Shanghai). Acceptance is pending human merge.
+- WalletAuthDev supplied the complete story and explicitly approved implementation on 2026-12-15 (Asia/Shanghai).
 - The complete local suite passed for `b1a6bfc4dddc39c8482b4983cd681eaea980e54b`. Follow-up workflow-only revision `9435fba7011360de7c810a374a1644094a0d8a7b` passed workflow lint, the exact diff scope check, and a local Git transfer rehearsal with generated Hugo output.
 - The source branch is based on `049f0eb`. The baseline harness passed. The maintainer created the public Pages repository. GitHub showed it empty, with Pages disabled, when checked. [Pages repository](https://github.com/WalletAuthDev/walletauthdev.github.io)
 
@@ -39,4 +39,8 @@ Reviewed the complete diff for scope, authorization and output integrity. The di
 
 - The current environment blocked the Sigstore TUF endpoint, so the new live resolver's local cryptographic replay stopped before publication. Its source resolution tests passed with fixtures, and replay of the actual published release in GitHub Actions remains part of separately authorized setup.
 - The website has not been deployed. Destination bootstrap, standing P2 approval, environment credentials, Pages settings, DNS and website ownership verification require separate human authorization. External search and platform compatibility observations are limited to the tests recorded above.
-- Hosted story PR and CI have not been requested. The maintainer reviews the finished revision first.
+
+## Human acceptance
+
+- WalletAuthDev approved `3b572dfc3334f15b54063ffaa04db8cd38163aa7` for PR and CI. Both required checks passed on that revision. WalletAuthDev merged PR #38 at `2026-12-15T01:22:23Z` as `bb2522219ac2d1c4462b3693c1053f62322f77ae`. [Upstream PR](https://github.com/WalletAuthDev/walletauth/pull/38) · [Required CI](https://github.com/WalletAuthDev/walletauth/actions/runs/49436578139)
+- The merge triggered the website publication workflow. Both `build` and `transfer` were skipped. The destination repository still had no branches and Pages was disabled when rechecked. Production setup and verification remain pending. [Website workflow run](https://github.com/WalletAuthDev/walletauth/actions/runs/49437641256) · [Pages repository](https://github.com/WalletAuthDev/walletauthdev.github.io)

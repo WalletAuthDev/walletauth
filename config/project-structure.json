@@ -159,6 +159,7 @@
     "cli": "Linux management CLI; HTTP-only domain with secure local credentials",
     "distribution": "Standalone package assembly and verification; bundles the deterministic CLI and includes canonical skill files",
     "skills": "Canonical, standalone product Agent Skill source",
+    "knowledge": "Portable Markdown for verified public product guides",
     "website": "Hugo public documentation, static generation, verification, and Pages publication"
   },
   "root_files": [

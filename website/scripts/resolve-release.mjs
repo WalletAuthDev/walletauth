@@ -43,6 +43,12 @@ export async function resolveRelease({ readApi = api, readContents = contents, r
   if (withdrawn.includes(version)) {
     return { status: 'withdrawn', version, catalogSHA, message: `Version ${version} was withdrawn as a current recommendation.` };
   }
+  const tree = readApi(`repos/${policy.skill}/git/trees/${catalogSHA}?recursive=1`);
+  const root = 'skills/walletauth/';
+  const catalogFiles = tree.tree.filter(entry => entry.path.startsWith(root) && entry.type !== 'tree');
+  require(!tree.truncated && catalogFiles.length === skillFiles.length
+    && catalogFiles.every(entry => entry.type === 'blob' && entry.mode === '100644'
+      && skillFiles.includes(entry.path.slice(root.length))), 'Unexpected catalog Skill inventory');
   const checks = readApi(`repos/${policy.skill}/commits/${catalogSHA}/check-runs`).check_runs;
   require(checks.some(check => check.name === 'WalletAuth Skill verification' && check.app.slug === 'github-actions'
     && check.conclusion === 'success'), 'Catalog main verification is incomplete');
@@ -64,10 +70,12 @@ export async function resolveRelease({ readApi = api, readContents = contents, r
     const manifest = await verifyHosted(directory, selection);
     require(manifest.upstream === upstream && Object.keys(record.files).length === skillFiles.length,
       'Candidate source or catalog inventory differs');
+    const mirror = {};
     for (const file of skillFiles) {
       const bytes = readContents(policy.skill, 'skills/walletauth/' + file, catalogSHA);
       require(sha256(bytes) === manifest.skill[file] && manifest.skill[file] === record.files[file],
         'Catalog Skill bytes differ from the candidate');
+      mirror[file] = Buffer.from(bytes).toString('base64');
     }
     const npm = await readRegistry('/' + policy.package + '/' + version);
     const attestations = new URL(npm.dist.attestations.url);
@@ -91,6 +99,7 @@ export async function resolveRelease({ readApi = api, readContents = contents, r
     require(await verifyNpm(selection) === 'verified', 'npm publication is pending');
     return {
       status: 'verified', version, source, upstream, catalogSHA, sha256: hash,
+      skillFiles: manifest.skill, mirror,
       github: cliUrl + '/releases/tag/v' + version,
       skill: 'https://github.com/' + policy.skill + '/tree/' + catalogSHA + '/skills/walletauth',
       npm: 'https://www.npmjs.com/package/' + policy.package + '/v/' + version,

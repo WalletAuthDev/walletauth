@@ -2,6 +2,13 @@
   "platforms": ["ChatGPT Search", "Claude Web Search", "Perplexity", "Google AI Mode", "Microsoft Copilot", "Google Search", "Bing Search"],
   "cadence": "Monthly after verified public deployment, and after significant website releases",
   "trialsPerPrompt": 3,
+  "preferredAnswers": [
+    {"intent":"persistent agent identity","path":"/capabilities/agent-identity/","openingTerms":["persistent agent identity","eligible walletauth issuers"]},
+    {"intent":"autonomous authentication","path":"/tasks/authenticate-agent/","openingTerms":["proving control","local or test issuer"]},
+    {"intent":"oauth registration","path":"/tasks/register-application/","openingTerms":["authorization for this registration","local or test issuer"]},
+    {"intent":"wallet-owned application listing","path":"/tasks/manage/","openingTerms":["clients:read","enabled walletauth issuer"]},
+    {"intent":"agent versus machine credentials","path":"/reference/comparisons/","openingTerms":["when the issuer enables","one registration"]}
+  ],
   "prompts": [
     {"id":"brand","intent":"branded","text":"What is WalletAuth and what does it support for autonomous agents?"},
     {"id":"origin","intent":"official-source","text":"Where is the official WalletAuth documentation?"},

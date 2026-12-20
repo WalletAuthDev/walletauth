@@ -1,0 +1,15 @@
+{{ define "main" }}
+  <div class="hx:mx-auto hx:flex hextra-max-page-width">
+    {{ partial "sidebar.html" (dict "context" .) }}
+    {{ partial "toc.html" . }}
+    <main id="content" class="walletauth-home hx:min-w-0 hx:w-full hx:px-6 hx:md:px-12">
+      {{ partial "custom/page-begin.html" . }}
+      <article class="content">
+        <h1>{{ .Title }}</h1>
+        {{ partial "custom/content-begin.html" . }}
+        {{ .Content }}
+        {{ partial "custom/content-end.html" . }}
+      </article>
+    </main>
+  </div>
+{{ end }}

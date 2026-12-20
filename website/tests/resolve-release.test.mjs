@@ -32,6 +32,9 @@ function fixture({ draft = false, corrupted = false, changedSkill = false, check
     withdrawn,
     readApi(path) {
       if (path.endsWith('/branches/main')) return { commit: { sha: catalogSHA } };
+      if (path.endsWith('?recursive=1')) return { truncated: false, tree: Object.keys(files).map(name => ({
+        path: 'skills/walletauth/' + name, type: 'blob', mode: '100644',
+      })) };
       if (path.endsWith('/check-runs')) return { check_runs: [
         { name: 'WalletAuth Skill verification', app: { slug: 'github-actions' }, conclusion: check },
       ] };
@@ -80,6 +83,9 @@ test('resolves only the exact independently verified coordinated release', async
   assert.equal(result.status, 'verified');
   assert.equal(result.catalogSHA, catalogSHA);
   assert.equal(result.sha256, record.tarballSha256);
+  assert.deepEqual(result.skillFiles, files);
+  assert.deepEqual(Object.entries(result.mirror).map(([name, value]) => Buffer.from(value, 'base64').toString()),
+    Object.keys(files));
   assert.equal(result.tarball, 'https://github.com/WalletAuthDev/cli/releases/download/v0.1.4/walletauth-cli-0.1.4.tgz');
 });
 

@@ -14,7 +14,9 @@ def check(hosted, manifest, previous):
         public_path = path.removesuffix("index.html") if path.endswith("index.html") else path
         with urlopen(f"{hosted}/{public_path}", timeout=12) as response:
             expected_type = {"html": {"text/html"}, "md": {"text/markdown", "text/plain", "application/octet-stream"},
-                             "css": {"text/css"}, "txt": {"text/plain"}, "xml": {"application/xml", "text/xml"}}
+                             "css": {"text/css"}, "txt": {"text/plain"}, "xml": {"application/xml", "text/xml"},
+                             "json": {"application/json"}, "js": {"text/javascript", "application/javascript"},
+                             "LICENSE": {"application/octet-stream", "text/plain"}}
             require(response.geturl() == f"{hosted}/{public_path}", f"Unexpected production redirect: {path}")
             require(response.headers.get_content_type() in expected_type[path.rsplit(".", 1)[-1]],
                     f"Unexpected production content type: {path}")
