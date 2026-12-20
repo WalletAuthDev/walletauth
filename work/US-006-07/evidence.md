@@ -1,10 +1,10 @@
 # Verification evidence — US-006-07
 
-Status: IN_PROGRESS
+Status: PASS
 
 WalletAuthDev approved US-006-07 and all 30 acceptance criteria as READY on 2026-12-20. The delivery branch starts from recorded US-006-06 acceptance `b4351ab` over upstream merge `bb25222`.
 
-## Local verification
+## Verification
 
 - The baseline harness passed with 21 stories and 48 self-tests. The baseline full run reached browser verification, where the Playwright browser was missing. The Cloud network denied that download. The verification retry uses system Chromium 156.0.8078.79 and the same browser test suite.
 - The focused `bash website/scripts/verify.sh` passed with the pinned Hugo 0.172.3, Hextra 0.13.0, and FlexSearch 0.8.143. The release fixtures passed and the site verification passed all three tests. Lighthouse SEO scores were 100 for the homepage, management task and Skill reference. Performance scores were 93, 93 and 94.
@@ -12,13 +12,13 @@ WalletAuthDev approved US-006-07 and all 30 acceptance criteria as READY on 2026
 - System Chromium captured the desktop and mobile homepage. Visual review identified a theme logo URL without a selected asset. The final screenshots were captured after removing that broken image and checking the rendered images. The issuer notice was checked at 1440, 390 and 320 CSS pixels.
 - `actionlint` passed on the source and destination deployment workflows. `python3 scripts/check_harness.py`, the production dependency check and `git diff --check` passed.
 - A documentation-only edit in the selected `knowledge/` input built with identical release metadata. The rehearsal deployed the original local snapshot, transferred the editorial revision, then restored and verified the original exact manifest and files.
-- `bash scripts/verify.sh` is running. Hosted CI is pending finished-result review.
+- `bash scripts/verify.sh` exited 0 on the implementation recorded at `99313169023f2f3e9c4855d5807ff38733d03a70`. It passed 48 harness tests, 41 structure fixtures, 379 product tests, 91 browser tests, distribution verification and the website suite. The effective browser was system Chromium because the Cloud denied the pinned Playwright download. The final Lighthouse run scored 100 SEO and 93 performance for each selected page. Hosted CI is pending finished-result review.
 
 ## Acceptance matrix
 
 | Criterion | Evidence |
 |---|---|
-| AC-01 | Anonymous local HTTP and rendered semantic homepage. |
+| AC-01 | Anonymous local HTTP and rendered semantic homepage. Browser and Googlebot user-agent responses matched exactly. |
 | AC-02 | No-script viewport, keyboard and focus checks at 1440, 390 and 320 CSS pixels, with reviewed desktop and mobile renders. |
 | AC-03 | Hugo primary menu order and complete local HTML navigation traversal. |
 | AC-04 | Headless local search, clipboard comparison, 4.5:1 issuer-notice contrast in light and dark, and no-script link checks. |
@@ -49,7 +49,11 @@ WalletAuthDev approved US-006-07 and all 30 acceptance criteria as READY on 2026
 | AC-29 | The scheduled build uses the same snapshot creation and transfer path as the release trigger. A newer verified fixture advances the snapshot and a repeated identical build creates no transfer. |
 | AC-30 | Local eligibility and rollback rehearsal, retained Skill digests, public verification failure fixtures and rejection of an older recommendation. |
 
-## Production and limitations
+## Review
+
+Reviewed the complete branch diff, destination credential gates, retained snapshot transitions, documented authorization boundaries and responsive renders. The scope check passed against upstream `main`.
+
+## Known limitations
 
 The branch introduces policy `P2-v2` because it can publish a complete verified Skill mirror and fingerprinted local theme assets. The source workflow checks the exact destination infrastructure before preparing a transfer. A live release-resolution probe reached GitHub artifact attestation verification, but this Cloud environment could not initialize Sigstore. The released npm executable, catalog files and fixture publication were verified independently of that probe. Production activation and public retrieval will be verified after authorization under `P2-v2`.
 
