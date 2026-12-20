@@ -20,3 +20,9 @@ Use the existing coordinated release evidence to select compatible Skill bytes. 
 Run `bash scripts/verify.sh` and check the complete diff against `scope.json` before local QA. Preserve the existing source-to-Pages workflow and approvals.
 
 The CI harness test follows the new explicit publication policy value and checks the destination infrastructure gate. The previously approved gate remains covered in the retained production workflow until the authorized rollout.
+
+## Follow-up to restore automatic publication
+
+WalletAuthDev directed that reviewed upstream merges publish under the existing P2-v1 standing policy without an additional activation. Keep the installed Pages workflow byte-identical to the reviewed P2-v1 bootstrap. The source publish workflow will commit the validated snapshot and exactly three canonical verifier scripts together. The existing App can push these paths with Contents write. The internal snapshot schema identifies the new file format and preserves validation of existing P2-v1 snapshots.
+
+Scope is limited to website publication orchestration, manifest validation, documentation, focused regression tests and the prior acceptance record. No product UI, server, CLI behavior, package or catalog change is required. Verify the first upgrade against the current Pages checkout locally, repeated no-op reconciliation and the protected credential gate.
