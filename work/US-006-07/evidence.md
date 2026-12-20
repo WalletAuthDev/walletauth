@@ -59,4 +59,4 @@ The branch introduces policy `P2-v2` because it can publish a complete verified 
 
 ## Human acceptance
 
-Pending finished-result review, hosted PR checks and human merge.
+WalletAuthDev approved `d177a8f8f4021f33f3ee567be1282b3eeb0d1fd3` for upstream PR and CI. Harness and product verification and PR path scope both passed on that revision. WalletAuthDev merged PR #39 at 2026-12-20 05:32:30 UTC as `9d5a20fbf4d533ebcf0062e4b6f6e47876fc9d79`. The post-merge website build and transfer skipped under the proposed P2-v2 workflow. [PR #39](https://github.com/WalletAuthDev/walletauth/pull/39) · [Required CI](https://github.com/WalletAuthDev/walletauth/actions/runs/50582325991) · [Post-merge run](https://github.com/WalletAuthDev/walletauth/actions/runs/50586445034)
