@@ -70,3 +70,11 @@ The maintainer directed that protected upstream merges publish automatically thr
 - The full repository verification exited 0 on implementation d3e9dfdb64b3fd03c03bc3303a0d9e1672428a40. All 379 product tests, 91 browser tests, distribution checks and website checks passed. The browser run used installed system Chromium. Workflow lint and complete-diff scope checks passed.
 
 Hosting has not been exercised with the follow-up revision. The source workflow requires a successful verified build on protected main and prepares the complete destination commit before creating the existing Contents-write token.
+
+## Pages license verification correction
+
+WalletAuthDev merged PR #40 as `ed3d7865f2eab0384988b0a46f4e36b384700ecd`. The upstream run built and automatically transferred the new 91-file website. The Pages deploy step succeeded and its public-resource verification step failed. GitHub's downloadable log was inaccessible from Cloud. [Upstream run](https://github.com/WalletAuthDev/walletauth/actions/runs/50590590935) · [Pages run](https://github.com/WalletAuthDev/walletauthdev.github.io/actions/runs/50590672321)
+
+The exact deployed verifier reproduced a KeyError for both extensionless Skill license URLs. The upstream correction uses the file's own suffix or extensionless name. The regression passed for both paths and confirmed that the verification still rejects incorrect MIME types and modified bytes. A local replay verified all 91 resources and the HTTPS redirect against a copy of the published snapshot. The transfer rehearsal staged only `.github/scripts/production.py` and `publication-manifest.json`, which triggers the existing Pages workflow.
+
+`bash scripts/verify.sh` exited 0 for the implementation at `efd936b46bb4de63ea58ba4c6bb92759089bd961`. It passed the 379 product tests, 91 browser tests, distribution checks, and website suite. The browser tests used installed system Chromium. The full-diff scope check passed. The corrected live deployment awaits upstream PR review and merge.
