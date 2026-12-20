@@ -1,7 +1,7 @@
 """Check the hosted bytes and send separately retryable search notifications."""
 import argparse
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -9,16 +9,26 @@ from urllib.request import Request, urlopen
 from snapshot import ORIGIN, digest, read_manifest, require, verify
 
 
+CONTENT_TYPES = {
+    ".html": {"text/html"},
+    ".md": {"text/markdown", "text/plain", "application/octet-stream"},
+    ".css": {"text/css"},
+    ".txt": {"text/plain"},
+    ".xml": {"application/xml", "text/xml"},
+    ".json": {"application/json"},
+    ".js": {"text/javascript", "application/javascript"},
+    "LICENSE": {"application/octet-stream", "text/plain"},
+}
+
+
 def check(hosted, manifest, previous):
     for path, checksum in manifest["files"].items():
         public_path = path.removesuffix("index.html") if path.endswith("index.html") else path
+        filename = PurePosixPath(path)
+        expected_types = CONTENT_TYPES.get(filename.suffix or filename.name, ())
         with urlopen(f"{hosted}/{public_path}", timeout=12) as response:
-            expected_type = {"html": {"text/html"}, "md": {"text/markdown", "text/plain", "application/octet-stream"},
-                             "css": {"text/css"}, "txt": {"text/plain"}, "xml": {"application/xml", "text/xml"},
-                             "json": {"application/json"}, "js": {"text/javascript", "application/javascript"},
-                             "LICENSE": {"application/octet-stream", "text/plain"}}
             require(response.geturl() == f"{hosted}/{public_path}", f"Unexpected production redirect: {path}")
-            require(response.headers.get_content_type() in expected_type[path.rsplit(".", 1)[-1]],
+            require(response.headers.get_content_type() in expected_types,
                     f"Unexpected production content type: {path}")
             require(digest(response.read(4 * 1024 * 1024)) == checksum, f"Published bytes differ: {path}")
     with urlopen(hosted.replace("https://", "http://") + "/", timeout=12) as response:
