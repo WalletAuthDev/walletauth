@@ -11,6 +11,7 @@ SOURCE = "WalletAuthDev/walletauth"
 DESTINATION = "WalletAuthDev/walletauthdev.github.io"
 REVISION = re.compile(r"[0-9a-f]{40}")
 SHA256 = re.compile(r"[0-9a-f]{64}")
+SCHEMA = 2
 VERSION = re.compile(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}")
 LEGACY_PATH = re.compile(r"(?:[a-z0-9-]+/)*(?:index\.(?:html|md)|site\.css|robots\.txt|sitemap\.xml|llms\.txt)|indexnow-key\.txt")
 LEGACY_REQUIRED = {"index.html", "index.md", "site.css", "robots.txt", "sitemap.xml", "llms.txt"}
@@ -38,7 +39,7 @@ def digest(content):
     return hashlib.sha256(content).hexdigest()
 
 
-def inventory(site, policy="P2-v2"):
+def inventory(site, schema=SCHEMA):
     require(site.is_dir() and not site.is_symlink(), "site must be a real directory")
     files = {}
     for path in sorted(site.rglob("*")):
@@ -48,7 +49,7 @@ def inventory(site, policy="P2-v2"):
             require(all(re.fullmatch(r"[a-z0-9-]+|(?:[0-9]+\.){2}[0-9]+", part) for part in path.relative_to(site).parts),
                     f"Unexpected public directory: {name}")
             continue
-        allowed = LEGACY_PATH.fullmatch(name) or (policy == "P2-v2" and PUBLIC_PATH.fullmatch(name))
+        allowed = LEGACY_PATH.fullmatch(name) or (schema == SCHEMA and PUBLIC_PATH.fullmatch(name))
         require(path.is_file() and allowed, f"Unexpected public file: {name}")
         content = path.read_bytes()
         require(len(content) < 4 * 1024 * 1024 and not SENSITIVE.search(content),
@@ -56,7 +57,7 @@ def inventory(site, policy="P2-v2"):
         if name == "indexnow-key.txt":
             require(re.fullmatch(rb"[a-zA-Z0-9-]{8,128}\n", content), "Invalid public IndexNow verification file")
         files[name] = digest(content)
-    required = REQUIRED if policy == "P2-v2" else LEGACY_REQUIRED
+    required = REQUIRED if schema == SCHEMA else LEGACY_REQUIRED
     require(required <= files.keys(), "Missing required website resources")
     return files
 
@@ -64,8 +65,10 @@ def inventory(site, policy="P2-v2"):
 def verify(site, manifest):
     require(set(manifest) == {"schema", "origin", "source", "destination", "generator", "policy",
                              "release", "inputs", "files", "contentSha256"}, "Unsupported manifest fields")
-    require(manifest["schema"] == 1 and manifest["origin"] == ORIGIN and manifest["destination"] == DESTINATION
-            and manifest["policy"] in {"P2-v1", "P2-v2"} and manifest["generator"] == "Hugo 0.172.3",
+    schema = manifest["schema"]
+    require(type(schema) is int and schema in {1, SCHEMA}
+            and manifest["origin"] == ORIGIN and manifest["destination"] == DESTINATION
+            and manifest["policy"] == "P2-v1" and manifest["generator"] == "Hugo 0.172.3",
             "Unrecognized publication configuration")
     source = manifest["source"]
     require(set(source) == {"repository", "revision"} and source["repository"] == SOURCE
@@ -75,11 +78,11 @@ def verify(site, manifest):
     inputs = manifest["inputs"]
     require(set(inputs) == {"website", "publicationPolicy"} and all(SHA256.fullmatch(v) for v in inputs.values()),
             "Unrecognized source digests")
-    expected = inventory(site, manifest["policy"])
+    expected = inventory(site, schema)
     require(expected == manifest["files"], "Snapshot inventory or digest mismatch")
     require(manifest["contentSha256"] == digest(json.dumps(expected, sort_keys=True).encode()),
             "Invalid snapshot digest")
-    if manifest["policy"] == "P2-v2":
+    if schema == SCHEMA:
         from skill_mirror import verify_mirror
         verify_mirror(site, release)
     return expected
@@ -103,14 +106,14 @@ def transfer(site, manifest_path, destination):
     if target.exists() or target.is_symlink() or record.exists() or record.is_symlink():
         previous = read_manifest(record)
         verify(target, previous)
-        require(previous["policy"] == "P2-v1" or manifest["policy"] == "P2-v2", "Cannot replace a newer publication policy")
+        require(previous["schema"] <= manifest["schema"], "Cannot replace a newer snapshot schema")
         previous_version = previous["release"].get("version")
         current_version = manifest["release"].get("version")
         if manifest["release"]["status"] == "verified" and previous_version:
             require(VERSION.fullmatch(previous_version) and VERSION.fullmatch(current_version)
                     and tuple(map(int, current_version.split("."))) >= tuple(map(int, previous_version.split("."))),
                     "Cannot publish an older Skill as the current recommendation")
-        if previous["policy"] == "P2-v2":
+        if previous["schema"] == SCHEMA:
             from skill_mirror import read_history
             next_history = read_history(site)
             for version, entry in read_history(target).items():

@@ -1,6 +1,7 @@
 import base64
 import copy
 import importlib.util
+import shutil
 from email.message import Message
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -19,8 +20,9 @@ from urllib.request import urlopen
 WEBSITE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(WEBSITE / "scripts"))
 from production import check, changed_urls
-from snapshot import ORIGIN, digest, inventory, read_manifest, transfer, verify
+from snapshot import DESTINATION, LEGACY_REQUIRED, ORIGIN, SOURCE, digest, inventory, read_manifest, transfer, verify
 from skill_mirror import HISTORY, SKILL, SKILL_FILES, stage_mirror, verify_mirror
+from pages_transfer import WORKFLOW, VERIFIERS, prepare
 
 CHROME = sys.argv.pop(1)
 
@@ -127,10 +129,48 @@ class WebsiteTests(unittest.TestCase):
             target = scratch / "destination"
             target.mkdir()
             (target / "README.md").write_text("Infrastructure marker")
-            self.assertTrue(transfer(first / "site", manifest_path, target))
-            self.assertFalse(transfer(second / "site", manifest_path, target))
+            (target / WORKFLOW).parent.mkdir(parents=True)
+            bootstrap = (WEBSITE / "distribution/deploy-pages.yml").read_bytes()
+            (target / WORKFLOW).write_bytes(bootstrap)
+            scripts = target / ".github/scripts"
+            scripts.mkdir()
+            (scripts / "snapshot.py").write_text("# Existing snapshot verifier\n")
+            legacy_site = target / "site"
+            legacy_site.mkdir()
+            for name in LEGACY_REQUIRED:
+                (legacy_site / name).write_text("Legacy resource")
+            legacy_files = inventory(legacy_site, 1)
+            legacy_manifest = {
+                "schema": 1, "origin": ORIGIN, "source": {"repository": SOURCE, "revision": "2" * 40},
+                "destination": DESTINATION, "generator": "Hugo 0.172.3", "policy": "P2-v1",
+                "release": {"status": "verified", "version": "0.1.4"},
+                "inputs": {"website": "3" * 64, "publicationPolicy": "4" * 64}, "files": legacy_files,
+                "contentSha256": digest(json.dumps(legacy_files, sort_keys=True).encode()),
+            }
+            (target / "publication-manifest.json").write_text(json.dumps(legacy_manifest))
+            legacy_copy = scratch / "legacy-copy"
+            shutil.copytree(target, legacy_copy)
+
+            (target / WORKFLOW).write_bytes(bootstrap + b"\n# Unreviewed workflow change\n")
+            with self.assertRaisesRegex(ValueError, "differs from the reviewed P2-v1 bootstrap"):
+                prepare(first / "site", manifest_path, target)
+            self.assertEqual(read_manifest(target / "publication-manifest.json"), legacy_manifest)
+            (target / WORKFLOW).write_bytes(bootstrap)
+            (scripts / "production.py").symlink_to(target / "README.md")
+            with self.assertRaisesRegex(ValueError, "Unsafe Pages verifier"):
+                prepare(first / "site", manifest_path, target)
+            (scripts / "production.py").unlink()
+
+            self.assertTrue(prepare(first / "site", manifest_path, target))
+            self.assertEqual((target / WORKFLOW).read_bytes(), bootstrap)
+            for name in VERIFIERS:
+                self.assertEqual((scripts / name).read_bytes(), (WEBSITE / "scripts" / name).read_bytes())
+            subprocess.run(["python3", scripts / "snapshot.py", "verify", target / "site", target / "publication-manifest.json"], check=True)
+            self.assertFalse(prepare(second / "site", second / "publication-manifest.json", target))
             self.assertEqual(verify(target / "site", manifest), manifest["files"])
             self.assertEqual((target / "README.md").read_text(), "Infrastructure marker")
+            with self.assertRaisesRegex(ValueError, "newer snapshot schema"):
+                transfer(legacy_copy / "site", legacy_copy / "publication-manifest.json", target)
 
             replacement = copy.deepcopy(approval)
             replacement["version"] = "0.1.5"

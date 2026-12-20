@@ -13,7 +13,7 @@ import tomllib
 from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
 
-from snapshot import ORIGIN, SOURCE, DESTINATION, VERSION, SHA256, REVISION, digest, inventory, read_manifest, require, verify
+from snapshot import SCHEMA, ORIGIN, SOURCE, DESTINATION, VERSION, SHA256, REVISION, digest, inventory, read_manifest, require, verify
 
 from skill_mirror import stage_mirror
 from theme import stage_theme
@@ -258,11 +258,12 @@ def build(output, release_path, revision, retained=None):
                       for area in ["content", "layouts", "static"] for p in (WEBSITE / area).rglob("*") if p.is_file()}
     website_inputs.update({p.relative_to(WEBSITE.parent).as_posix(): digest(p.read_bytes())
                            for p in sorted(knowledge.rglob("*.md"))})
-    for name in ["package-lock.json", "scripts/site.py", "scripts/theme.py", "scripts/skill_mirror.py"]:
+    for name in ["package-lock.json", "scripts/site.py", "scripts/theme.py", "scripts/snapshot.py",
+                 "scripts/production.py", "scripts/skill_mirror.py"]:
         website_inputs[name] = digest((WEBSITE / name).read_bytes())
     website_inputs["hugo.toml"] = digest((WEBSITE / "hugo.toml").read_bytes())
     manifest = {
-        "schema": 1, "origin": ORIGIN, "source": {"repository": SOURCE, "revision": revision}, "destination": DESTINATION,
+        "schema": SCHEMA, "origin": ORIGIN, "source": {"repository": SOURCE, "revision": revision}, "destination": DESTINATION,
         "generator": "Hugo 0.172.3", "policy": policy["version"], "release": release,
         "inputs": {"website": digest(json.dumps(website_inputs, sort_keys=True).encode()),
                    "publicationPolicy": digest(POLICY.read_bytes())},
