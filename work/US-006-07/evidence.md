@@ -60,3 +60,13 @@ The branch introduces policy `P2-v2` because it can publish a complete verified 
 ## Human acceptance
 
 WalletAuthDev approved `d177a8f8f4021f33f3ee567be1282b3eeb0d1fd3` for upstream PR and CI. Harness and product verification and PR path scope both passed on that revision. WalletAuthDev merged PR #39 at 2026-12-20 05:32:30 UTC as `9d5a20fbf4d533ebcf0062e4b6f6e47876fc9d79`. The post-merge website build and transfer skipped under the proposed P2-v2 workflow. [PR #39](https://github.com/WalletAuthDev/walletauth/pull/39) · [Required CI](https://github.com/WalletAuthDev/walletauth/actions/runs/50582325991) · [Post-merge run](https://github.com/WalletAuthDev/walletauth/actions/runs/50586445034)
+
+## Automatic publication follow-up
+
+The maintainer directed that protected upstream merges publish automatically through the existing P2-v1 setup. This change supersedes the proposed P2-v2 rollout above. The installed Pages workflow is byte-identical to the canonical bootstrap. Its SHA-256 is 364a167f2e571db981eb2e84b678eb3dd25fdae7c0f035bd78e150f57cc5929f. The two GitHub deployment environments use branch policies. The destination has the existing publisher App in the active main ruleset.
+
+- A local rehearsal cloned the current Pages checkout, removed its remote, and built from the known release fixture using its existing snapshot. The release preparation migrated the schema 1 snapshot to schema 2 while keeping policy P2-v1. It staged 91 public resources and exactly three verifier changes under .github/scripts. The installed workflow bytes matched and the copied verifier validated the new manifest. The second preparation returned unchanged.
+- The focused website suite passed. It exercised a legacy snapshot, a mismatched destination workflow, an unsafe verifier destination, successful installation and verification, a repeated no-op and rejection of a legacy downgrade.
+- The full repository verification exited 0 on implementation d3e9dfdb64b3fd03c03bc3303a0d9e1672428a40. All 379 product tests, 91 browser tests, distribution checks and website checks passed. The browser run used installed system Chromium. Workflow lint and complete-diff scope checks passed.
+
+Hosting has not been exercised with the follow-up revision. The source workflow requires a successful verified build on protected main and prepares the complete destination commit before creating the existing Contents-write token.
