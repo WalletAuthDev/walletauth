@@ -1,4 +1,6 @@
+import base64
 import copy
+import importlib.util
 from email.message import Message
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -18,16 +20,35 @@ WEBSITE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(WEBSITE / "scripts"))
 from production import check, changed_urls
 from snapshot import ORIGIN, digest, inventory, read_manifest, transfer, verify
+from skill_mirror import HISTORY, SKILL, SKILL_FILES, stage_mirror, verify_mirror
 
 CHROME = sys.argv.pop(1)
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
+    def copyfile(self, source, outputfile):
+        try:
+            super().copyfile(source, outputfile)
+        except (BrokenPipeError, ConnectionResetError):
+            # The browser can cancel preloading while navigating between pages.
+            pass
+
     def log_message(self, *args):
         pass
 
 
 class WebsiteTests(unittest.TestCase):
+    def test_cli_examples_follow_the_component_contract(self):
+        spec = importlib.util.spec_from_file_location("walletauth_site", WEBSITE / "scripts/site.py")
+        builder = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(builder)
+        help_text = subprocess.check_output(["node", WEBSITE.parent / "distribution/cli/src/walletauth.mjs", "--help"], text=True)
+        builder.validate_command("walletauth list", help_text)
+        builder.validate_command("walletauth doctor --skill-version 0.1.4", help_text)
+        for obsolete in ["walletauth list --owner 0x0", "walletauth doctor --version 0.1.4"]:
+            with self.subTest(obsolete=obsolete), self.assertRaisesRegex(ValueError, "Unverified CLI example"):
+                builder.validate_command(obsolete, help_text)
+
     def test_production_check_rejects_retained_removed_content(self):
         class PageResponse(BytesIO):
             def __init__(self):
@@ -66,11 +87,17 @@ class WebsiteTests(unittest.TestCase):
                 "tarball": "https://github.com/WalletAuthDev/cli/releases/download/v0.1.4/walletauth-cli-0.1.4.tgz",
             }
 
-            def build(name, value):
+            sources = {name: (WEBSITE.parent / "skills/walletauth" / name).read_bytes() for name in SKILL_FILES}
+            approval["skillFiles"] = {name: digest(data) for name, data in sources.items()}
+            approval["mirror"] = {name: base64.b64encode(data).decode() for name, data in sources.items()}
+
+            def build(name, value, retained=None):
                 output = scratch / name
                 release.write_text(json.dumps(value))
-                subprocess.run(["python3", WEBSITE / "scripts/site.py", output, "--release", release, "--revision", "1" * 40],
-                               check=True)
+                args = ["python3", WEBSITE / "scripts/site.py", output, "--release", release, "--revision", "1" * 40]
+                if retained:
+                    args.extend(["--retained", retained])
+                subprocess.run(args, check=True)
                 return output
 
             first = build("first", approval)
@@ -79,7 +106,23 @@ class WebsiteTests(unittest.TestCase):
             manifest = read_manifest(manifest_path)
             self.assertEqual(manifest_path.read_bytes(), (second / "publication-manifest.json").read_bytes())
             self.assertEqual(inventory(first / "site"), inventory(second / "site"))
-            self.assertIn("v0.1.4", (first / "site/reference/skill/index.md").read_text())
+            self.assertIn("0.1.4", (first / "site/reference/skill/index.md").read_text())
+
+            site = first / "site"
+            for name, expected in sources.items():
+                for prefix in (site / SKILL, site / SKILL / "0.1.4"):
+                    self.assertEqual((prefix / name).read_bytes(), expected)
+            guide = (site / "index.md").read_text()
+            shared = sources["references/workflow.md"].decode().split("\n\n")[1]
+            self.assertEqual(guide.count(shared), 1)
+            self.assertIn("/tasks/manage/index.md", (site / "llms.txt").read_text())
+            self.assertIn("List applications owned by your wallet", (site / "llms-full.txt").read_text())
+            self.assertFalse((site / "openapi.json").exists())
+            modified = site / SKILL / "0.1.4/SKILL.md"
+            modified.write_bytes(b"modified")
+            with self.assertRaisesRegex(ValueError, "modified public Skill"):
+                verify_mirror(site, manifest["release"])
+            modified.write_bytes(sources["SKILL.md"])
 
             target = scratch / "destination"
             target.mkdir()
@@ -88,6 +131,32 @@ class WebsiteTests(unittest.TestCase):
             self.assertFalse(transfer(second / "site", manifest_path, target))
             self.assertEqual(verify(target / "site", manifest), manifest["files"])
             self.assertEqual((target / "README.md").read_text(), "Infrastructure marker")
+
+            replacement = copy.deepcopy(approval)
+            replacement["version"] = "0.1.5"
+            for field in ("github", "npm", "tarball"):
+                replacement[field] = approval[field].replace("0.1.4", "0.1.5")
+            revised_sources = dict(sources)
+            revised_sources["SKILL.md"] = sources["SKILL.md"].replace(b"0.1.4", b"0.1.5")
+            old_statement = shared.encode()
+            updated_statement = old_statement + b" Check issuer metadata for the selected environment."
+            revised_sources["references/workflow.md"] = sources["references/workflow.md"].replace(old_statement, updated_statement)
+            replacement["skillFiles"] = {name: digest(data) for name, data in revised_sources.items()}
+            replacement["mirror"] = {name: base64.b64encode(data).decode() for name, data in revised_sources.items()}
+            advanced_snapshot = build("advanced", replacement, first)
+            advanced = advanced_snapshot / "site"
+            self.assertEqual((advanced / "index.md").read_bytes().count(updated_statement), 1)
+            for name in sources:
+                self.assertEqual((advanced / SKILL / "0.1.4" / name).read_bytes(), sources[name])
+                self.assertEqual((advanced / SKILL / "0.1.5" / name).read_bytes(), revised_sources[name])
+                self.assertEqual((advanced / SKILL / name).read_bytes(), revised_sources[name])
+            self.assertTrue(transfer(advanced, advanced_snapshot / "publication-manifest.json", target))
+            with self.assertRaisesRegex(ValueError, "older Skill"):
+                transfer(first / "site", manifest_path, target)
+            conflicting = copy.deepcopy(manifest["release"])
+            conflicting["skillFiles"]["references/workflow.md"] = digest(updated_statement)
+            with self.assertRaisesRegex(ValueError, "cannot be replaced"):
+                stage_mirror(scratch / "conflict", conflicting, approval["mirror"], first / "site", [])
 
             failed = copy.deepcopy(manifest)
             failed["files"]["index.md"] = "0" * 64
@@ -104,8 +173,16 @@ class WebsiteTests(unittest.TestCase):
                 inventory(first / "site")
             extra.unlink()
 
-            withdrawn = build("withdrawn", {"status": "withdrawn", "version": "0.1.4", "message": "The current recommendation was withdrawn."})
+            withdrawn = build("withdrawn", {"status": "withdrawn", "version": "0.1.4", "message": "The current recommendation was withdrawn."}, first)
             withdrawn_manifest = read_manifest(withdrawn / "publication-manifest.json")
+            self.assertTrue(json.loads((withdrawn / "site" / HISTORY).read_text())["0.1.4"]["removed"])
+            self.assertFalse((withdrawn / "site" / SKILL / "0.1.4/SKILL.md").exists())
+            withdrawal_target = scratch / "withdrawal-destination"
+            withdrawal_target.mkdir()
+            self.assertTrue(transfer(first / "site", manifest_path, withdrawal_target))
+            self.assertTrue(transfer(withdrawn / "site", withdrawn / "publication-manifest.json", withdrawal_target))
+            with self.assertRaisesRegex(ValueError, "history cannot be omitted or rewritten"):
+                transfer(first / "site", manifest_path, withdrawal_target)
             self.assertNotIn(approval["tarball"], (withdrawn / "site/reference/skill/index.md").read_text())
             self.assertIn("withdrawn", (withdrawn / "site/trust/releases/index.html").read_text())
             self.assertIn("https://walletauth.dev/trust/releases/", changed_urls(manifest, withdrawn_manifest))
@@ -120,9 +197,12 @@ class WebsiteTests(unittest.TestCase):
                 thread.start()
                 url = f"http://127.0.0.1:{server.server_port}"
                 try:
-                    for path in ["/", "/llms.txt", "/robots.txt", "/sitemap.xml", "/reference/skill/index.md"]:
+                    for path in ["/", "/llms.txt", "/llms-full.txt", "/robots.txt", "/sitemap.xml",
+                                 "/skills/walletauth/SKILL.md", "/skills/walletauth/0.1.4/SKILL.md",
+                                 "/reference/skill/index.md"]:
                         with urlopen(url + path, timeout=10) as response:
                             self.assertEqual(response.status, 200)
+                    subprocess.run(["node", WEBSITE / "tests/usage.mjs", url, CHROME], check=True)
                     subprocess.run(["node", WEBSITE / "tests/audit.mjs", url, CHROME], check=True)
                 finally:
                     server.shutdown()

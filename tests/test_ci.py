@@ -93,7 +93,11 @@ class WorkflowTests(unittest.TestCase):
         build, transfer = website.split("\n  transfer:\n", 1)
         for job in (build, transfer):
             self.assertIn("github.ref == 'refs/heads/main' && github.ref_protected", job)
-            self.assertIn("vars.WEBSITE_PUBLICATION_POLICY == 'P2-v1'", job)
+            self.assertIn("vars.WEBSITE_PUBLICATION_POLICY == 'P2-v2'", job)
+        self.assertIn("knowledge/**", triggers(website)["push"]["paths"])
+        self.assertIn('cmp "$source_file" "$RUNNER_TEMP/retained/$destination_file"', build)
+        pages = (ROOT / "website/distribution/deploy-pages.yml").read_text()
+        self.assertIn("vars.WEBSITE_PUBLICATION_POLICY == 'P2-v2'", pages)
         self.assertNotIn("WEBSITE_APP_PRIVATE_KEY", build)
         self.assertIn("environment: website-publication", transfer)
         self.assertIn("repositories: walletauthdev.github.io", transfer)

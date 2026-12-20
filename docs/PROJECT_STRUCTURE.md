@@ -267,3 +267,7 @@ The independent `CoinsAgent/agent-auth` repository owns the npm package, install
 ## US-006-04 CLI source synchronization
 
 `distribution/cli/sync-manifest.json` defines the exact WalletAuth source and packaging files that a downstream checkout can receive. `distribution/cli/scripts/sync-source.mjs` copies committed Git blobs and records their digests in the downstream checkout's `.walletauth-sync.json`. In synchronized mode `distribution/cli/downstream/` also owns the two coordinated release workflows mapped to the CLI repository's `.github/workflows/`. CLI verification, other workflows, and governance files remain downstream-owned. `distribution/cli/staging-recovery.json` holds an optional reviewed staging recovery request. Local conflict fixtures live in `distribution/cli/tests/`.
+
+## US-006-07 shared public knowledge
+
+`knowledge/public/` owns source Markdown for the capability, task and reference collections. Hugo mounts it below `content/` alongside `website/content/`, which owns the public overview and onboarding. The canonical Skill workflow Markdown supplies the shared issuer qualification. The website uses the paragraph from the verified release when recommending a release. `website/sources/` pins public inputs and `website/scripts/` verifies built resources and immutable mirrors. [Proposed paths](../work/US-006-07/scope.json)

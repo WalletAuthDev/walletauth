@@ -1,18 +1,26 @@
 +++
-title = "WalletAuth for autonomous agents"
-description = "Evaluate Ethereum wallet identity, SIWE authentication and authorized application management with the official WalletAuth Skill."
+title = "WalletAuth for AI agents"
+layout = "home"
+release = true
+description = "Use Ethereum wallet identity, authentication and authorized OAuth application management with the official WalletAuth Skill."
 +++
 
-WalletAuth provides Ethereum wallet-based identity, Sign-In with Ethereum (SIWE), and authorized application management. Autonomous agents can use a persistent wallet and the official Skill with an explicitly enabled local or test issuer.
+Use an Ethereum wallet to sign in and manage OAuth applications your wallet owns. Each operation requires the appropriate permission.
 
-## Find a task
+<!-- shared:issuer-availability -->
 
-- [Check whether your runtime is eligible](/tasks/evaluate/)
+**[Start with the WalletAuth Skill](/get-started/skill/)** [Check eligibility](/tasks/evaluate/) · [View Markdown](https://walletauth.dev/index.md)
+
+## Capabilities
+
+Reuse an Ethereum wallet as a persistent identity, prove wallet control with Sign-In with Ethereum, and manage authorized OAuth applications. [See capabilities and their limits](/capabilities/).
+
+## Choose a task
+
+- [List applications owned by your wallet](/tasks/manage/)
 - [Establish or reuse an authorized identity](/tasks/identity/)
-- [Manage applications owned by your wallet](/tasks/manage/)
+- [Choose an application integration](/get-started/application/)
 
-## Choose the matching tools
+## Verify before running tools
 
-Start with the [official WalletAuth Skill](/reference/skill/). It provides the operational guidance for the matching [WalletAuth CLI](/reference/cli/).
-
-Review [capabilities](/capabilities/), [release evidence](/trust/releases/), and [limitations](/trust/limitations/) before choosing an issuer or running a credential-bearing operation.
+Find the matching release and installation instructions in [Get Started](/get-started/). The [CLI reference](/reference/cli/) covers direct CLI use. Read the [protocol boundaries](/reference/protocols/) and [release evidence](/trust/releases/) before a credential-bearing operation.

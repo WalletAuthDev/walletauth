@@ -1,5 +1,6 @@
 """Build Hugo in a clean directory, validate it, and record one immutable snapshot."""
 import argparse
+import base64
 from collections import deque
 from html.parser import HTMLParser
 from pathlib import Path
@@ -12,7 +13,10 @@ import tomllib
 from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
 
-from snapshot import ORIGIN, SOURCE, DESTINATION, VERSION, SHA256, REVISION, digest, inventory, require, verify
+from snapshot import ORIGIN, SOURCE, DESTINATION, VERSION, SHA256, REVISION, digest, inventory, read_manifest, require, verify
+
+from skill_mirror import stage_mirror
+from theme import stage_theme
 
 WEBSITE = Path(__file__).resolve().parents[1]
 POLICY = WEBSITE / "sources/policy.json"
@@ -27,7 +31,8 @@ class Page(HTMLParser):
         self.description = None
         self.title = ""
         self.in_title = False
-        self.in_article = False
+        self.knowledge_depth = 0
+        self.in_heading = False
         self.article = []
         self.in_schema = False
         self.schema = ""
@@ -35,37 +40,49 @@ class Page(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         fields = dict(attrs)
-        if tag in {"script", "iframe", "form", "object"}:
-            require(tag == "script" and fields == {"type": "application/ld+json"}, f"Unexpected executable HTML: {tag}")
-            self.in_schema = True
-        if tag == "article":
-            self.in_article = True
+        require(tag not in {"iframe", "form", "object"}, f"Unexpected interactive embed: {tag}")
+        if tag == "script":
+            if fields.get("type") == "application/ld+json":
+                self.in_schema = True
+            else:
+                src = fields.get("src", "")
+                require(re.fullmatch(r"/(?:js/|[a-z]{2}\.)[a-z0-9.-]+\.js", src) and fields.get("integrity", "").startswith("sha256-"),
+                        "JavaScript must use a fingerprinted local asset")
+                self.links.add(src)
+        if tag == "h1":
+            self.in_heading = True
+        if tag == "div" and (self.knowledge_depth or fields.get("id") == "walletauth-knowledge"):
+            self.knowledge_depth += 1
         if tag == "title":
             self.in_title = True
         if tag in {"a", "link"} and "href" in fields:
             href = fields["href"]
-            require(urlsplit(href).scheme in {"", "https"}, f"Invalid link protocol: {href}")
+            url = urlsplit(href)
+            require(url.scheme in {"", "https"} and (url.scheme == "https" or not url.netloc),
+                    f"Invalid link protocol: {href}")
             self.links.add(href)
             if fields.get("rel") == "canonical":
                 self.canonicals.append(href)
             if fields.get("rel") == "alternate" and fields.get("type") == "text/markdown":
                 self.alternates.append(href)
         if tag == "meta":
-            require(fields.get("name") not in {"robots", "googlebot", "bingbot"},
-                    "Use the shared crawler rules instead of per-document crawler overrides")
+            if fields.get("name") in {"robots", "googlebot", "bingbot"}:
+                require(fields.get("content") == "index, follow", "Unexpected crawler restriction")
             if fields.get("name") == "description":
                 self.description = fields.get("content")
 
     def handle_endtag(self, tag):
-        if tag == "article":
-            self.in_article = False
+        if tag == "div" and self.knowledge_depth:
+            self.knowledge_depth -= 1
+        if tag == "h1":
+            self.in_heading = False
         if tag == "title":
             self.in_title = False
         if tag == "script":
             self.in_schema = False
 
     def handle_data(self, data):
-        if self.in_article:
+        if self.knowledge_depth or self.in_heading:
             self.article.append(data)
         if self.in_title:
             self.title += data
@@ -84,15 +101,28 @@ def internal(href, files):
     if not url.path:
         return None
     require(url.path.startswith("/"), f"Expected absolute internal path: {href}")
-    target = url.path.lstrip("/") + ("index.html" if url.path.endswith("/") else "")
+    target = url.path.lstrip("/")
+    if target not in files:
+        target = target.rstrip("/") + "/index.html" if target else "index.html"
     require(target in files, f"Missing linked resource: {href}")
-    return ORIGIN + url.path
+    return ORIGIN + "/" + target.removesuffix("index.html")
 
+
+
+def validate_command(command, help_text):
+    if command == "walletauth list":
+        require(" | list | " in help_text, "Application listing is absent from the CLI contract")
+        return
+    doctor = re.fullmatch(r"walletauth doctor --skill-version (\S+)", command)
+    require(doctor and VERSION.fullmatch(doctor[1])
+            and "walletauth doctor [--origin ORIGIN] [--skill-version VERSION]" in help_text,
+            f"Unverified CLI example: {command}")
 
 def validate(site):
     files = inventory(site)
     pages = {}
     titles = set()
+    help_text = subprocess.check_output(["node", WEBSITE.parent / "distribution/cli/src/walletauth.mjs", "--help"], text=True)
     for html_path in sorted(path for path in files if path.endswith(".html")):
         canonical = ORIGIN + "/" + html_path.removesuffix("index.html")
         md_path = html_path.replace(".html", ".md")
@@ -105,10 +135,15 @@ def validate(site):
         require(page.alternates == [md_url] and md_url.replace(ORIGIN, "") in page.links,
                 f"Missing discoverable Markdown: {html_path}")
         markdown = (site / md_path).read_text()
+        for command in re.findall(r"^walletauth [^\r\n]+$", markdown, flags=re.M):
+            validate_command(command, help_text)
+        for href in re.findall(r"\[[^\]\n]+\]\(([^)\s]+)\)", markdown):
+            internal(href, files)
         preferred = f"[Preferred HTML]({canonical})"
         require(preferred in markdown, f"Markdown canonical missing: {md_path}")
         body = re.sub(r"^\s*(?:[-*]|\d+\.) +", "", markdown.replace(preferred, ""), flags=re.M)
         content = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", body)
+        content = re.sub(r"^```[a-zA-Z0-9_-]+[ \t]*$", "```", content, flags=re.M)
         require(tokens(content) == tokens(" ".join(page.article)), f"Semantic content differs: {html_path}")
         pages[canonical] = {internal(href, files) for href in page.links}
         if canonical == ORIGIN + "/":
@@ -135,46 +170,96 @@ def validate(site):
     require(discovery.startswith("# WalletAuth\n\n> ") and links, "Invalid llms.txt structure")
     for link in links:
         require(link.startswith(ORIGIN + "/") and internal(link, files), f"Invalid discovery link: {link}")
-    subprocess.run(["node", WEBSITE / "scripts/check-tokens.mjs", site / "llms.txt",
-                    str(json.loads(POLICY.read_text())["llmsTokenBudget"])], check=True)
+    benchmark = json.loads((WEBSITE / "sources/search-benchmark.json").read_text())
+    preferred_paths = set()
+    for entry in benchmark["preferredAnswers"]:
+        path = entry["path"]
+        require(path not in preferred_paths, "Near-duplicate search destinations")
+        preferred_paths.add(path)
+        require(internal(path, files) in pages, f"Missing preferred answer: {path}")
+        answer = (site / path.lstrip("/") / "index.md").read_text().splitlines()[:19]
+        opening = " ".join(answer).lower()
+        require(all(term in opening for term in entry["openingTerms"]), f"Missing answer qualification: {path}")
+    limits = json.loads(POLICY.read_text())
+    for filename, budget in [("index.md", limits["homepageTokenBudget"]), ("llms.txt", limits["llmsTokenBudget"])]:
+        subprocess.run(["node", WEBSITE / "scripts/check-tokens.mjs", site / filename, str(budget)], check=True)
     return files
 
 
-def build(output, release_path, revision):
+def build(output, release_path, revision, retained=None):
     require(not output.exists() and not output.is_symlink(), "Build output must be fresh")
     require(REVISION.fullmatch(revision), "Invalid source revision")
     version = subprocess.check_output(["hugo", "version"], text=True)
     require(re.search(r"\bv0\.172\.3(?:-|\s)", version), "Use pinned Hugo v0.172.3")
     policy = json.loads(POLICY.read_text())
     release = json.loads(release_path.read_text())
+    mirror = release.pop("mirror", {})
     state = release.get("status")
+    if retained:
+        verify(retained / "site", read_manifest(retained / "publication-manifest.json"))
     require(state in {"verified", "withdrawn", "unavailable"}, "Unexpected release state")
     if state == "verified":
         require(VERSION.fullmatch(release["version"]) and SHA256.fullmatch(release["sha256"]), "Invalid release identity")
-        for key in ["github", "skill", "npm", "tarball"]:
-            require(urlsplit(release[key]).scheme == "https", f"Invalid release URL: {key}")
-    for page in (WEBSITE / "content").rglob("*.md"):
-        heading, frontmatter, body = page.read_text().split("+++", 2)
-        data = tomllib.loads(frontmatter)
-        require(not heading and data["title"] and data["description"], f"Missing metadata: {page}")
-        if page.parent.name == "tasks" and page.name != "_index.md":
-            for label in ["Objective", "Availability", "Prerequisites", "Expected outcome", "Authorization boundary", "Verify or recover"]:
-                require(f"## {label}\n" in body, f"Missing {label} in {page}")
+        require(all(REVISION.fullmatch(release[key]) for key in ("catalogSHA", "source", "upstream")),
+                "Invalid coordinated release revision")
+        number = release["version"]
+        package = policy["package"]
+        catalog = release["catalogSHA"]
+        cli = "https://github.com/" + policy["cli"] + "/releases/"
+        expected_urls = {
+            "github": cli + f"tag/v{number}",
+            "skill": f"https://github.com/{policy['skill']}/tree/{catalog}/skills/walletauth",
+            "npm": f"https://www.npmjs.com/package/{package}/v/{number}",
+            "tarball": cli + f"download/v{number}/{package}-{number}.tgz",
+        }
+        require(all(release[key] == value for key, value in expected_urls.items()), "Release links differ from the verified version")
+    knowledge = WEBSITE.parent / "knowledge/public"
+    reference = (base64.b64decode(mirror["references/workflow.md"], validate=True).decode()
+                 if state == "verified" else
+                 "# Issuer eligibility\n\nAutonomous use is unavailable until a compatible release is verified. Review your local or test issuer's configuration.")
+    paragraphs = reference.strip().split("\n\n")
+    require(len(paragraphs) >= 2 and paragraphs[0].startswith("# "), "Missing shared issuer statement")
+    marker = "<!-- shared:issuer-availability -->"
     with tempfile.TemporaryDirectory(prefix="walletauth-hugo-") as directory:
         clean = Path(directory)
         for name in ["content", "layouts", "static"]:
             shutil.copytree(WEBSITE / name, clean / name)
+        shutil.copytree(knowledge, clean / "knowledge/public")
         shutil.copy2(WEBSITE / "hugo.toml", clean)
+        for content in [clean / "content", clean / "knowledge/public"]:
+            for page in content.rglob("*.md"):
+                text = page.read_text().replace(marker, paragraphs[1])
+                heading, frontmatter, body = text.split("+++", 2)
+                data = tomllib.loads(frontmatter)
+                require(not heading and data["title"] and data["description"], f"Missing page metadata: {page.name}")
+                if page.parent.name == "tasks" and page.name != "_index.md":
+                    for label in ["Objective", "Availability", "Prerequisites", "Procedure", "Expected outcome",
+                                  "Authorization boundary", "Verify or recover", "Evidence"]:
+                        require(f"## {label}\n" in body, f"Missing {label} in {page.name}")
+                page.write_text(text)
+        stage_theme(clean, policy["hextra"], WEBSITE / "node_modules/flexsearch/dist/flexsearch.bundle.min.js")
         (clean / "data").mkdir()
         (clean / "data/release.json").write_text(json.dumps(release))
-        subprocess.run(["hugo", "--source", clean, "--destination", output / "site", "--noBuildLock", "--panicOnWarning"],
-                       check=True)
+        subprocess.run(["hugo", "--source", clean, "--destination", output / "site", "--theme", "hextra",
+                        "--noBuildLock", "--printPathWarnings", "--panicOnWarning"], check=True)
+    site = output / "site"
+    markdown_pages = []
+    for page in sorted(site.rglob("index.md")):
+        text = re.sub(r"\]\(/(?!/)", f"]({ORIGIN}/", page.read_text()).strip() + "\n"
+        page.write_text(text)
+        markdown_pages.append(text)
+    (site / "llms-full.txt").write_text("# WalletAuth public knowledge\n\n" + "\n---\n\n".join(markdown_pages))
+    stage_mirror(site, release, mirror, retained / "site" if retained else None, policy["withdrawnVersions"])
     if key := policy.get("indexNowKey"):
         require(re.fullmatch(r"[a-zA-Z0-9-]{8,128}", key), "Invalid public IndexNow key")
         (output / "site/indexnow-key.txt").write_text(key + "\n")
     files = validate(output / "site")
     website_inputs = {p.relative_to(WEBSITE).as_posix(): digest(p.read_bytes())
                       for area in ["content", "layouts", "static"] for p in (WEBSITE / area).rglob("*") if p.is_file()}
+    website_inputs.update({p.relative_to(WEBSITE.parent).as_posix(): digest(p.read_bytes())
+                           for p in sorted(knowledge.rglob("*.md"))})
+    for name in ["package-lock.json", "scripts/site.py", "scripts/theme.py", "scripts/skill_mirror.py"]:
+        website_inputs[name] = digest((WEBSITE / name).read_bytes())
     website_inputs["hugo.toml"] = digest((WEBSITE / "hugo.toml").read_bytes())
     manifest = {
         "schema": 1, "origin": ORIGIN, "source": {"repository": SOURCE, "revision": revision}, "destination": DESTINATION,
@@ -192,5 +277,6 @@ if __name__ == "__main__":
     args.add_argument("output", type=Path)
     args.add_argument("--release", type=Path, required=True)
     args.add_argument("--revision", required=True)
+    args.add_argument("--retained", type=Path)
     options = args.parse_args()
-    build(options.output.resolve(), options.release, options.revision)
+    build(options.output.resolve(), options.release, options.revision, options.retained)

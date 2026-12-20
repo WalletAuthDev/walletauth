@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "story": "US-006-07",
+  "allowed": [
+    {
+      "path": ".github/workflows/website-release.yml",
+      "kind": "file"
+    },
+    {
+      "path": "backlog/STORY_MAP.md",
+      "kind": "file"
+    },
+    {
+      "path": "backlog/US-006-06.md",
+      "kind": "file"
+    },
+    {
+      "path": "backlog/US-006-07.md",
+      "kind": "file"
+    },
+    {
+      "path": "config/project-structure.json",
+      "kind": "file"
+    },
+    {
+      "path": "docs/PROJECT_STRUCTURE.md",
+      "kind": "file"
+    },
+    {
+      "path": "knowledge",
+      "kind": "directory"
+    },
+    {
+      "path": "tests/test_ci.py",
+      "kind": "file"
+    },
+    {
+      "path": "website",
+      "kind": "directory"
+    },
+    {
+      "path": "work/US-006-06/evidence.md",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-006-07",
+      "kind": "directory"
+    }
+  ]
+}

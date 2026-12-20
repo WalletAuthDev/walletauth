@@ -1,0 +1,3 @@
+  {{ if .Params.release }}{{ partial "release.md" . | markdownify }}{{ end }}
+</div>
+<p class="walletauth-formats"><a href="{{ (.OutputFormats.Get "MD").RelPermalink }}">View Markdown</a> · <a href="/llms.txt">Agent index</a></p>

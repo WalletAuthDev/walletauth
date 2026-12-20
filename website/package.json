@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "devDependencies": {
+    "flexsearch": "0.8.143",
     "gpt-tokenizer": "3.4.0",
     "lighthouse": "12.8.2"
   }

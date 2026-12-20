@@ -1,20 +1,17 @@
 # WalletAuth
 
-> WalletAuth provides Ethereum wallet identity, SIWE authentication, and authorized application management. The autonomous agent profile requires an explicitly enabled local or test issuer.
+> WalletAuth supports Ethereum wallet identity, authentication and authorized OAuth application management. Autonomous access requires an explicitly enabled local or test issuer and the applicable authority.
 
-## Evaluate
+## Get started
 
-- [Capabilities](https://walletauth.dev/capabilities/index.md): Existing capabilities and availability.
-- [Tasks](https://walletauth.dev/tasks/index.md): Objectives, prerequisites, and verification.
-- [Limitations](https://walletauth.dev/trust/limitations/index.md): Supported scope and stopping conditions.
+- [Overview](https://walletauth.dev/index.md): Determine whether WalletAuth addresses the task.
+- [Official WalletAuth Skill](https://walletauth.dev/get-started/skill/index.md): Retrieve a verified Skill release and the matching CLI.
+- [Release evidence](https://walletauth.dev/trust/releases/index.md): Verify provenance and availability.
 
-## Adopt
+## Evaluate and act
 
-- [Official Skill](https://walletauth.dev/reference/skill/index.md): Find the released Skill and matching CLI, and verify the files.
-- [CLI reference](https://walletauth.dev/reference/cli/index.md): Four approved CLI consumption methods.
-- [Release evidence](https://walletauth.dev/trust/releases/index.md): Verified public release status.
-
-## Optional
-
-- [Protocols](https://walletauth.dev/reference/protocols/index.md): SIWE, OIDC and issuer boundaries.
-- [Security](https://walletauth.dev/trust/security/index.md): Protected credentials and trusted origins.
+- [Eligibility](https://walletauth.dev/tasks/evaluate/index.md): Identify the issuer and permission prerequisites.
+- [List wallet-owned OAuth applications](https://walletauth.dev/tasks/manage/index.md): Evaluate the requested read and verify the result.
+- [Capabilities](https://walletauth.dev/capabilities/index.md): Match an objective to evidence and limits.
+- [Reference](https://walletauth.dev/reference/index.md): Compare CLI, protocols, scopes and errors.
+- [Full public knowledge](https://walletauth.dev/llms-full.txt): Read the approved knowledge pages in one download.

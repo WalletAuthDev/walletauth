@@ -1,5 +1,5 @@
 {
-  "version": "P2-v1",
+  "version": "P2-v2",
   "origin": "https://walletauth.dev",
   "source": "WalletAuthDev/walletauth",
   "publication": "WalletAuthDev/walletauthdev.github.io",
@@ -8,12 +8,32 @@
   "package": "walletauth-cli",
   "issuerAvailability": "enabled local and test deployments",
   "publicInputs": {
-    "WalletAuthDev/walletauth": ["website/content"],
-    "WalletAuthDev/cli": ["candidate.json", "checksums.sha256", "sbom.spdx.json", "security.json", "walletauth-cli-<version>.tgz"],
-    "WalletAuthDev/skills": ["skills/walletauth-release.json", "skills/walletauth/LICENSE", "skills/walletauth/SKILL.md", "skills/walletauth/references/workflow.md"]
+    "WalletAuthDev/walletauth": [
+      "website/content",
+      "knowledge/public"
+    ],
+    "WalletAuthDev/cli": [
+      "candidate.json",
+      "checksums.sha256",
+      "sbom.spdx.json",
+      "security.json",
+      "walletauth-cli-<version>.tgz"
+    ],
+    "WalletAuthDev/skills": [
+      "skills/walletauth-release.json",
+      "skills/walletauth/LICENSE",
+      "skills/walletauth/SKILL.md",
+      "skills/walletauth/references/workflow.md"
+    ]
   },
   "withdrawnVersions": [],
   "wellKnown": [],
   "llmsProposal": "https://github.com/AnswerDotAI/llms-txt/tree/005066e8407ace48dc533f188e85133ae4623242",
-  "llmsTokenBudget": 2000
+  "llmsTokenBudget": 2000,
+  "homepageTokenBudget": 1300,
+  "hextra": {
+    "version": "0.13.0",
+    "revision": "adf732f8d97cb8e149d4aba232a449d41cd9e38c",
+    "sha256": "f60fc17457a34b522c0d91a56d9bcbb6827a2da8dfb1dd88bf777320a9d9ec14"
+  }
 }

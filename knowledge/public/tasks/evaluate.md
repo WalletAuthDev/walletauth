@@ -12,6 +12,9 @@ Public documentation is available to any HTTP client. Operational use requires a
 ## Prerequisites
 Identify your task, trusted issuer, and runtime permissions. [Review supported capabilities](/capabilities/).
 
+## Procedure
+Compare your runtime and trusted issuer with [Get Started](/get-started/). Check issuer metadata on the selected deployment before continuing.
+
 ## Expected outcome
 An eligibility decision and the [official Skill reference](/reference/skill/).
 
@@ -20,3 +23,6 @@ Checking documentation confers no credentials or permissions.
 
 ## Verify or recover
 Use the [limitations](/trust/limitations/) and [release evidence](/trust/releases/) to resolve missing prerequisites before installing anything.
+
+## Evidence
+[Deployment limits](/trust/limitations/) and [release evidence](/trust/releases/).

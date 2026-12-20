@@ -1,5 +1,5 @@
 name: Publish verified WalletAuth website
-on: {"push":{"branches":["main"],"paths":["website/**",".github/workflows/website-release.yml"]},"repository_dispatch":{"types":["walletauth-public-knowledge-changed"]},"schedule":[{"cron":"37 4 * * *"}],"workflow_dispatch":{"inputs":{"restore":{"description":"Optional retained Pages commit SHA to restore","required":false,"type":"string"}}}}
+on: {"push":{"branches":["main"],"paths":["website/**","knowledge/**",".github/workflows/website-release.yml"]},"repository_dispatch":{"types":["walletauth-public-knowledge-changed"]},"schedule":[{"cron":"37 4 * * *"}],"workflow_dispatch":{"inputs":{"restore":{"description":"Optional retained Pages commit SHA to restore","required":false,"type":"string"}}}}
 permissions: {}
 concurrency:
   group: walletauth-website-publication
@@ -7,7 +7,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'WalletAuthDev/walletauth' && github.ref == 'refs/heads/main' && github.ref_protected && vars.WEBSITE_PUBLICATION_POLICY == 'P2-v1'
+    if: github.repository == 'WalletAuthDev/walletauth' && github.ref == 'refs/heads/main' && github.ref_protected && vars.WEBSITE_PUBLICATION_POLICY == 'P2-v2'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -30,14 +30,21 @@ jobs:
           test -z "$(git status --porcelain)"
           npm install --global --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/ npm@11.21.1
           node website/scripts/resolve-release.mjs > "$RUNNER_TEMP/release.json"
+          git clone --branch main https://github.com/WalletAuthDev/walletauthdev.github.io.git "$RUNNER_TEMP/retained"
+          for source_file in website/distribution/deploy-pages.yml website/scripts/{snapshot,production,skill_mirror}.py; do
+            case "$source_file" in
+              *.yml) destination_file=".github/workflows/${source_file##*/}" ;;
+              *.py) destination_file=".github/scripts/${source_file##*/}" ;;
+            esac
+            cmp "$source_file" "$RUNNER_TEMP/retained/$destination_file"
+          done
           if [[ -n "$RESTORE" ]]; then
             [[ "$RESTORE" =~ ^[0-9a-f]{40}$ ]]
-            git clone --branch main https://github.com/WalletAuthDev/walletauthdev.github.io.git "$RUNNER_TEMP/retained"
             git -C "$RUNNER_TEMP/retained" merge-base --is-ancestor "$RESTORE" HEAD
             git -C "$RUNNER_TEMP/retained" checkout --detach "$RESTORE"
             retained="$RUNNER_TEMP/retained"
             python3 website/scripts/snapshot.py verify "$retained/site" "$retained/publication-manifest.json"
-            diff <(jq -S . "$RUNNER_TEMP/release.json") <(jq -S .release "$retained/publication-manifest.json")
+            diff <(jq -S 'del(.mirror)' "$RUNNER_TEMP/release.json") <(jq -S .release "$retained/publication-manifest.json")
             jq -e --arg expected "$(sha256sum website/sources/policy.json | cut -d' ' -f1)" \
               '.inputs.publicationPolicy == $expected' "$retained/publication-manifest.json" >/dev/null
             mkdir "$RUNNER_TEMP/publication"
@@ -46,7 +53,7 @@ jobs:
             bash website/scripts/install-hugo.sh "$RUNNER_TEMP/website-tools"
             export PATH="$RUNNER_TEMP/website-tools:$PATH"
             npm ci --prefix website --ignore-scripts --no-audit --no-fund
-            python3 website/scripts/site.py "$RUNNER_TEMP/publication" --revision "$GITHUB_SHA" --release "$RUNNER_TEMP/release.json"
+            python3 website/scripts/site.py "$RUNNER_TEMP/publication" --revision "$GITHUB_SHA" --release "$RUNNER_TEMP/release.json" --retained "$RUNNER_TEMP/retained"
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -56,7 +63,7 @@ jobs:
 
   transfer:
     needs: build
-    if: github.repository == 'WalletAuthDev/walletauth' && github.ref == 'refs/heads/main' && github.ref_protected && vars.WEBSITE_PUBLICATION_POLICY == 'P2-v1'
+    if: github.repository == 'WalletAuthDev/walletauth' && github.ref == 'refs/heads/main' && github.ref_protected && vars.WEBSITE_PUBLICATION_POLICY == 'P2-v2'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     environment: website-publication
@@ -89,6 +96,13 @@ jobs:
           destination="$RUNNER_TEMP/pages"
           git clone --branch main https://github.com/WalletAuthDev/walletauthdev.github.io.git "$destination"
           test -f "$destination/.github/workflows/deploy-pages.yml"
+          for source_file in website/distribution/deploy-pages.yml website/scripts/{snapshot,production,skill_mirror}.py; do
+            case "$source_file" in
+              *.yml) destination_file=".github/workflows/${source_file##*/}" ;;
+              *.py) destination_file=".github/scripts/${source_file##*/}" ;;
+            esac
+            cmp "$source_file" "$destination/$destination_file"
+          done
           result=$(python3 website/scripts/snapshot.py transfer "$publication/site" "$publication/publication-manifest.json" --destination "$destination")
           if [[ "$result" == unchanged ]]; then
             echo 'The exact publication is already in the destination. A failed deployment can be retried there.'
