@@ -51,6 +51,39 @@ class WebsiteTests(unittest.TestCase):
             with self.subTest(obsolete=obsolete), self.assertRaisesRegex(ValueError, "Unverified CLI example"):
                 builder.validate_command(obsolete, help_text)
 
+    def test_production_check_verifies_extensionless_skill_license(self):
+        class Response(BytesIO):
+            def __init__(self, url, content_type, body):
+                super().__init__(body)
+                self.url = url
+                self.headers = Message()
+                self.headers["Content-Type"] = content_type
+
+            def geturl(self):
+                return self.url
+
+        body = b"Skill license"
+        for path, content_type in [("skills/walletauth/LICENSE", "text/plain"),
+                                   ("skills/walletauth/0.1.4/LICENSE", "application/octet-stream")]:
+            with self.subTest(path=path):
+                url = ORIGIN + "/" + path
+                manifest = {"files": {path: digest(body)}}
+
+                def fetch(requested_url, **_):
+                    if requested_url == url:
+                        return Response(url, content_type, body)
+                    self.assertEqual(requested_url, "http://walletauth.dev/")
+                    return Response(ORIGIN + "/", "text/html", b"")
+
+                with patch("production.urlopen", side_effect=fetch):
+                    check(ORIGIN, manifest, {})
+                with patch("production.urlopen", return_value=Response(url, "text/html", body)):
+                    with self.assertRaisesRegex(ValueError, "Unexpected production content type"):
+                        check(ORIGIN, manifest, {})
+                with patch("production.urlopen", return_value=Response(url, content_type, b"different license")):
+                    with self.assertRaisesRegex(ValueError, "Published bytes differ"):
+                        check(ORIGIN, manifest, {})
+
     def test_production_check_rejects_retained_removed_content(self):
         class PageResponse(BytesIO):
             def __init__(self):

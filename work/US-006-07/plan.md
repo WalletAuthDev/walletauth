@@ -26,3 +26,7 @@ The CI harness test follows the new explicit publication policy value and checks
 WalletAuthDev directed that reviewed upstream merges publish under the existing P2-v1 standing policy without an additional activation. Keep the installed Pages workflow byte-identical to the reviewed P2-v1 bootstrap. The source publish workflow will commit the validated snapshot and exactly three canonical verifier scripts together. The existing App can push these paths with Contents write. The internal snapshot schema identifies the new file format and preserves validation of existing P2-v1 snapshots.
 
 Scope is limited to website publication orchestration, manifest validation, documentation, focused regression tests and the prior acceptance record. No product UI, server, CLI behavior, package or catalog change is required. Verify the first upgrade against the current Pages checkout locally, repeated no-op reconciliation and the protected credential gate.
+
+## Production verifier correction
+
+PR #40 was merged and automatically transferred the website to Pages. The Pages job failed during post-deployment verification. Use `website/scripts/production.py` upstream to classify MIME types from the resource filename. Cover the current and pinned Skill license paths and preserve content-type and digest enforcement. Scope is the verifier, its test, and delivery evidence.
