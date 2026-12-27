@@ -23,6 +23,32 @@ try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await context.newPage();
   await page.goto(origin);
+  await page.locator('#walletauth-knowledge a[href="/reference/urls/"]').click();
+  assert.match(await page.locator('h1').innerText(), /WalletAuth domains and URLs/);
+  const guidance = await page.locator('#walletauth-knowledge').innerText();
+  const markdownHome = await page.request.get(new URL('/index.md', origin).href);
+  assert.ok(markdownHome.ok());
+  const homeSource = await markdownHome.text();
+  assert.ok(homeSource.includes('(https://walletauth.dev/get-started/skill/)'));
+  for (const entry of ['cli', 'skill']) {
+    const onboarding = await page.request.get(new URL(`/get-started/${entry}/index.md`, origin).href);
+    assert.ok(onboarding.ok());
+    assert.ok((await onboarding.text()).includes('(https://walletauth.dev/reference/urls/)'));
+  }
+  const markdownReference = await page.request.get(new URL('/reference/urls/index.md', origin).href);
+  assert.ok(markdownReference.ok());
+  const referenceSource = await markdownReference.text();
+  for (const value of [
+    'https://walletauth.dev',
+    'https://id.walletauth.dev',
+    'https://id.walletauth.dev/api/auth',
+    'https://id.walletauth.dev/api/applications',
+    'Hosted service availability is pending production verification.',
+    'on an explicitly enabled local or test issuer',
+  ]) {
+    assert.ok(guidance.includes(value) && referenceSource.includes(value), `Missing guidance in HTML or Markdown for ${value}`);
+  }
+  await page.goto(origin);
   await page.keyboard.press('/');
   const search = page.getByRole('combobox');
   await search.fill('list applications');
@@ -54,7 +80,7 @@ try {
   await page.getByRole('button', { name: 'Copy code' }).first().click();
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), (await code.textContent()).trim());
   await context.close();
-  console.log('Checked responsive no-script onboarding, keyboard skip, local search, themes and command copying.');
+  console.log('Checked responsive no-script onboarding, HTML and Markdown URL guidance, keyboard skip, local search, themes and command copying.');
 } finally {
   await browser.close();
 }
