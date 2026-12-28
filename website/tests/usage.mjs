@@ -20,7 +20,7 @@ try {
       assert.equal(await page.locator('main h1').count(), 1);
       assert.deepEqual(await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link').allTextContents(), navigation);
       if (path === '/') {
-        for (const element of [page.locator('h1'), page.locator('#walletauth-knowledge > p').nth(1),
+        for (const element of [page.locator('h1'), page.locator('#walletauth-knowledge > blockquote').first(),
           page.locator('#walletauth-knowledge a[href="/get-started/"]').first()]) {
           const box = await element.boundingBox();
           assert.ok(box && box.y + box.height <= height, `Home introduction must fit at ${width}px`);
@@ -67,7 +67,7 @@ try {
   for (const colorScheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme });
     await page.goto(origin);
-    const warning = page.locator('#walletauth-knowledge > p').nth(1);
+    const warning = page.locator('#walletauth-knowledge > blockquote').first();
     assert.match(await warning.innerText(), /local or test issuer|test WalletAuth deployment/i);
     assert.equal(await page.locator('html').evaluate(node => node.classList.contains('dark')), colorScheme === 'dark');
     const violations = (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations;

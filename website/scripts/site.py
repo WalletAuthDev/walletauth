@@ -182,7 +182,8 @@ def validate(site):
         require(page.alternates == [md_url] and md_url.replace(ORIGIN, "") in page.links,
                 f"Missing discoverable Markdown: {html_path}")
         markdown = (site / md_path).read_text()
-        for command in re.findall(r"^walletauth [^\r\n]+$", markdown, flags=re.M):
+        joined_commands = re.sub(r"\\\n[ \t]*", " ", markdown)
+        for command in re.findall(r"^walletauth [^\r\n]+$", joined_commands, flags=re.M):
             validate_command(command, help_text)
         md_links = re.findall(r"\[[^\]\n]+\]\(([^)\s]+)\)", markdown)
         preferred = f"[Preferred HTML]({canonical})"
