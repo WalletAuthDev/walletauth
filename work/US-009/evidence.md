@@ -45,4 +45,10 @@ Reviewed the exact branch diff against the approved scope, product contract, act
 
 ## Known limitations
 
-The full local suite exercised system Chromium. Live Railway service verification and any identity-service activation are separate from this website story. Fresh release resolution reached the GitHub attestation check, but the Cloud Sigstore verifier could not initialize. The local publication and rollback rehearsals used the already verified retained Pages release input and exact published package. The existing production release verifier retains its checks. Hosted PR and CI await approval of the finished revision. Public deployment checks for this revision remain pending.
+The full local suite exercised system Chromium. Live Railway service verification and any identity-service activation are separate from this website story. Fresh release resolution reached the GitHub attestation check, but the Cloud Sigstore verifier could not initialize. The local publication and rollback rehearsals used the already verified retained Pages release input and exact published package. The existing production release verifier retains its checks.
+
+## Human acceptance
+
+WalletAuthDev approved `33660156bc81c3a98a70cd37d4a45aece1b51089` for the upstream PR and CI. Harness and product verification and PR path scope both passed. WalletAuthDev merged PR #43 on 2026-12-28 at 02:32:18 UTC as `5b7c4e33885f188e6f4d58e6fad1b10d342933a9`. [PR #43](https://github.com/WalletAuthDev/walletauth/pull/43) · [Required CI](https://github.com/WalletAuthDev/walletauth/actions/runs/52209519925)
+
+The merge-triggered website build and transfer succeeded. Pages deployed destination `9a4ea9bedb3eb3fe0614144bb94eeafca430bf2c` and reported successful verification of canonical public resources. [Upstream publication](https://github.com/WalletAuthDev/walletauth/actions/runs/52210213506) · [Pages deployment](https://github.com/WalletAuthDev/walletauthdev.github.io/actions/runs/52210329041)
