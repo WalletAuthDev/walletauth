@@ -145,7 +145,7 @@ Treat approval URLs as interaction handles rather than credentials. Preserve cal
 
 ### POST /api/qr/complete {#post-api-qr-complete}
 
-`POST /api/qr/complete`. Initiating Browser JSON with its owner cookie after approval. Example `{"id":"<QR id>"}`. Success `200 {"success":true}` redeems the request once and establishes the desktop session. On `410`, restart; Only the initiating browser can redeem it.
+`POST /api/qr/complete`. Initiating Browser JSON with its owner cookie after approval. Example `{"id":"<QR id>"}`. Success `200 {"success":true}` redeems the request once and establishes the desktop session. On `410`, restart. Only the initiating browser can redeem it.
 
 ### POST /api/auth/agent/challenge {#post-api-auth-agent-challenge}
 
