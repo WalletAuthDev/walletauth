@@ -24,3 +24,5 @@ Reuse an Ethereum wallet as a persistent identity, prove wallet control with Sig
 ## Verify before running tools
 
 Find the matching release and installation instructions in [Get Started](/get-started/). The [CLI reference](/reference/cli/) covers direct CLI use. Read the [protocol boundaries](/reference/protocols/) and [release evidence](/trust/releases/) before a credential-bearing operation.
+
+Check the [WalletAuth domains and URLs](/reference/urls/) to identify the proposed service origin, exact issuer and application API.

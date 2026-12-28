@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "story": "US-008",
+  "allowed": [
+    {"path": "backlog/STORY_MAP.md", "kind": "file"},
+    {"path": "backlog/US-008.md", "kind": "file"},
+    {"path": "docs/DEVELOPMENT.md", "kind": "file"},
+    {"path": "knowledge/public/reference/_index.md", "kind": "file"},
+    {"path": "knowledge/public/reference/api.md", "kind": "file"},
+    {"path": "knowledge/public/reference/urls.md", "kind": "file"},
+    {"path": "tests/app/agent-distribution.test.ts", "kind": "file"},
+    {"path": "tests/app/hosted-url-contract.test.ts", "kind": "file"},
+    {"path": "website/content/_index.md", "kind": "file"},
+    {"path": "website/content/get-started/cli.md", "kind": "file"},
+    {"path": "website/content/get-started/skill.md", "kind": "file"},
+    {"path": "website/tests/usage.mjs", "kind": "file"},
+    {"path": "work/US-006-07/evidence.md", "kind": "file"},
+    {"path": "work/US-008", "kind": "directory"}
+  ]
+}

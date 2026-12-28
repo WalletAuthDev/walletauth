@@ -134,6 +134,7 @@ it('rejects unsupported or substituted discovery before creating an identity', a
     for (const change of [
       { issuer: 'https://other.example/api/auth' },
       { token_endpoint: 'https://other.example/token' },
+      { revocation_endpoint: 'https://other.example/revoke' },
       { grant_types_supported: [] },
     ]) {
       setDiscovery(async (_request, response) => Response.json({ ...await response.json(), ...change }));

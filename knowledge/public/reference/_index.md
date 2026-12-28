@@ -15,3 +15,4 @@ description = "Find the public CLI, Skill, API, protocol, example and recovery r
 - [Compare agent identity and machine credentials](/reference/comparisons/)
 - [Trust and limitations](/trust/)
 - [Learning resources](/learn/)
+- [Domains and URLs for browser and programmatic access](/reference/urls/)
