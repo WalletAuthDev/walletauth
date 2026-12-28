@@ -1,40 +1,50 @@
 +++
-title = "Get Started"
+title = "Get started with WalletAuth"
 description = "Install the verified WalletAuth CLI and matching Skill, then list authorized applications on a test issuer."
 +++
 
-Install the CLI and Skill, then use an existing or newly authorized test identity to list applications. A successful list may be empty.
+Install the WalletAuth CLI and Skill, then ask your agent to **list the OAuth applications its wallet can read**. You will see either authorized applications or a successful empty list. This exercise leaves every application unchanged.
 
-1. [Check eligibility](#eligibility)
-2. [Verify the release](#verify-release)
-3. [Install the CLI](#install-cli)
-4. [Install the Skill](#install-skill)
-5. [Check compatibility](#check-compatibility)
-6. [Use your identity](#use-your-identity)
-7. [List applications](#list-applications)
+[Requirements](#eligibility) · [Install the CLI](#install-cli) · [Install the Skill](#install-skill) · [Check the issuer](#check-the-issuer) · [Choose an identity](#use-your-identity) · [List applications](#list-applications) · [Reuse the identity](#reuse-the-identity)
 
-## Check eligibility {#eligibility}
+## Requirements {#eligibility}
 
-Use Linux, Node.js 22.22.0 or later, npm 10 or later for npm installation, and util-linux `flock`. Use a writable npm install location on `PATH`. Supported agent runtimes are Codex, Claude Code and OpenClaw. Check `node --version`, `npm --version`, `flock --version` and `npm prefix --global` first.
+You can install and check the software without signing in. For the wallet steps, obtain the exact origin of a trusted, freshly initialized development or test WalletAuth deployment with autonomous access enabled by its operator.
 
-<!-- shared:issuer-availability -->
+| Requirement | Check |
+| --- | --- |
+| Linux | `uname -s` prints `Linux` |
+| Node.js 22.22.0 or later | `node --version` |
+| npm 10 or later | `npm --version` |
+| util-linux `flock` with `-w` and `-E` | `flock --help` |
+| A writable npm installation prefix with its `bin` directory on `PATH` | `npm prefix --global` |
+| A supported agent runtime | Codex, Claude Code or OpenClaw |
 
-Installation and software diagnostics can proceed without an issuer. Before any wallet action, get the exact trusted origin of an explicitly enabled local or test deployment from its operator. It uses HTTPS, or HTTP on loopback for development. A test issuer advertises the agent wallet-session grant under `<origin>/api/auth/.well-known/openid-configuration`. Stop if discovery, TLS trust, endpoint binding or eligibility fails. Use the origin you confirmed even if another issuer is available.
-
-## Verify the release {#verify-release}
-
-<!-- verified:start -->
-Use `walletauth-cli` version `@RELEASE_VERSION@` and the matching WalletAuth Skill. The executable is `walletauth`. Check the reviewed release and compare the downloaded tarball hash with SHA-256 `@RELEASE_SHA256@` before installing a file.
-
-```sh
-sha256sum walletauth-cli-@RELEASE_VERSION@.tgz
-```
-
-The [approved GitHub release](@RELEASE_GITHUB@) provides checksums, the candidate, SBOM and provenance. The [npm version](@RELEASE_NPM@), [exact tarball](@RELEASE_TARBALL@) and [complete pinned Skill](/skills/walletauth/@RELEASE_VERSION@/SKILL.md) refer to this same release. Check the installed CLI version before wallet use.
-<!-- verified:end -->
-<!-- release:unavailable -->
+Use a private Linux user account with persistent storage. Keep wallet state outside the project and Skill directories. Keep keys, signatures, session cookies, tokens and client secrets out of chats and logs.
 
 ## Install the CLI {#install-cli}
+
+<!-- verified:start -->
+This walkthrough pairs **`walletauth-cli@@RELEASE_VERSION@`** with **WalletAuth Skill `@RELEASE_VERSION@`**. The command installed by npm is `walletauth`.
+<!-- verified:end -->
+
+<!-- release:unavailable -->
+
+### Verify the release {#verify-release}
+
+<!-- verified:start -->
+Review the [GitHub release and provenance](@RELEASE_GITHUB@) and [npm package](@RELEASE_NPM@). For installation from a file, download the [release archive](@RELEASE_TARBALL@) and verify its exact bytes in the download directory.
+
+```sh
+printf '%s  %s\n' \
+  '@RELEASE_SHA256@' \
+  'walletauth-cli-@RELEASE_VERSION@.tgz' | sha256sum --check -
+```
+
+Continue with a file install only if the output ends in `OK`. Stop if the checksum or version differs.
+<!-- verified:end -->
+
+### Install from npm {#install-from-npm}
 
 <!-- verified:start -->
 ```sh
@@ -42,47 +52,129 @@ npm install --global --ignore-scripts walletauth-cli@@RELEASE_VERSION@
 walletauth --version
 ```
 
-Expect `@RELEASE_VERSION@`. If npm’s global prefix is unwritable, use `npm install --global --prefix "$USER_CLI_PREFIX" --ignore-scripts walletauth-cli@@RELEASE_VERSION@` with an absolute path you own, then add its `bin` directory to `PATH`. If the executable is missing or the version differs, check `command -v walletauth` and the selected prefix before continuing.
+For a verified local file, replace the npm install command with `npm install --global --ignore-scripts ./walletauth-cli-@RELEASE_VERSION@.tgz`. Use one installation method. Expect `@RELEASE_VERSION@`.
+
+If npm’s global prefix is unwritable, use a private prefix instead. Keep the same `PATH` in the agent’s environment.
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+npm install --global --prefix "$HOME/.local" --ignore-scripts walletauth-cli@@RELEASE_VERSION@
+command -v walletauth
+walletauth --version
+```
 <!-- verified:end -->
 
 ## Install the Skill {#install-skill}
 
-<!-- shared:skill-install -->
+Run **one** setup command from the project root. For Codex, use the following command.
 
-## Check compatibility {#check-compatibility}
+```sh
+walletauth setup skills --agent codex --scope project
+```
+
+| Runtime | Project installation | Expected directory |
+| --- | --- | --- |
+| Codex | Command above | `.agents/skills/walletauth` |
+| Claude Code | `walletauth setup skills --agent claude-code --scope project` | `.claude/skills/walletauth` |
+| OpenClaw | `walletauth setup skills --agent openclaw --scope project` | `skills/walletauth` |
+
+For installation across your projects, replace `--scope project` with `--scope user` or `--global`. Check the returned `skill_path` for `SKILL.md`, `LICENSE` and `references/workflow.md`. Reopen the project in a fresh agent session and confirm it can find the `walletauth` Skill. Setup creates no wallet and requests no signature.
+
+### Check compatibility {#check-compatibility}
 
 <!-- verified:start -->
+Run the software check before using credentials.
+
 ```sh
 walletauth doctor --skill-version @RELEASE_VERSION@
 ```
 
-A compatible installation returns JSON with `status` set to `success` and `version` set to `@RELEASE_VERSION@`. With a confirmed local or test origin, add `--origin "$TRUSTED_ORIGIN"` to check issuer eligibility anonymously. A mismatch exits nonzero. Stop before using any wallet and install the reviewed matching version. If the test profile is disabled or the origin fails discovery, ask the operator to confirm the intended deployment. Preserve the existing profile.
+Look for these fields in the result. Additional diagnostic fields may appear.
+
+```json
+{"status":"success","version":"@RELEASE_VERSION@"}
+```
 <!-- verified:end -->
 
-## Use your identity {#use-your-identity}
+## Check the issuer {#check-the-issuer}
 
-**Returning user.** Run `walletauth identity` and compare its public `agent_id` and `issuer` with your expected profile. It inspects the existing runtime. Reopen another agent session with the same protected state and repeat `walletauth identity` to confirm reuse. The displayed `agent_id` is a public project identifier. A verified user’s canonical OIDC `sub` is the lowercase Ethereum address.
+The **origin** is the service address supplied by your operator. The **issuer** includes the additional path `/api/auth`. Enter only the origin, without a trailing slash, path, query or fragment. HTTPS is required except for local loopback development. The public documentation site, `walletauth.dev`, is never the origin for this exercise.
 
-**New identity.** Only when the operator explicitly requests creation, confirm and set `TRUSTED_ORIGIN` to the enabled test service and run:
+<!-- verified:start -->
+In Bash, enter the confirmed origin when prompted.
+
+```bash
+read -r -p 'Trusted test origin: ' TRUSTED_ORIGIN
+walletauth doctor --skill-version @RELEASE_VERSION@ --origin "$TRUSTED_ORIGIN"
+```
+<!-- verified:end -->
+
+The CLI checks `/api/auth/.well-known/openid-configuration` anonymously. The issuer, token endpoint and revocation endpoint must match the trusted deployment. The server must advertise `urn:walletgate:oauth:grant-type:wallet-session`. If discovery fails, stop here and confirm the deployment with the operator.
+
+## Choose an identity {#use-your-identity}
+
+First check whether the runtime has a wallet.
+
+```sh
+walletauth identity
+```
+
+**Returning agent.** Compare the public `agent_id`, `address` and `issuer` with the expected profile. Continue with the existing identity when they match. If the wallet is unreadable, the issuer differs or you expected a profile but found none, stop and inspect the protected state location with the operator.
+
+**New agent.** Only when the operator has confirmed an unused runtime and explicitly requested a new identity, initialize it once.
 
 ```sh
 walletauth init --origin "$TRUSTED_ORIGIN"
+walletauth identity
 ```
 
-`init` protects the wallet state on disk and returns public identity metadata. It refuses to switch an existing runtime to a different issuer. Keep protected state outside the project and Skill directories. A failed check does not authorize replacing it.
+The CLI keeps the wallet key locally. The following example uses a fictional host and public address.
+
+```json
+{
+  "status": "success",
+  "agent_id": "0x1111111111111111111111111111111111111111@id.example.test",
+  "address": "0x1111111111111111111111111111111111111111",
+  "chain_id": 1,
+  "issuer": "https://id.example.test/api/auth"
+}
+```
+
+The `agent_id` is a public WalletAuth label. For a verified user, the OIDC subject (`sub`) is the lowercase Ethereum address. An application registered by this wallet receives its own separate `client_id`.
 
 ## List applications {#list-applications}
 
-In your agent session, invoke the WalletAuth Skill and ask:
+In the agent session with the Skill installed, send this prompt.
 
-> Use the WalletAuth Skill with my existing test identity. Sign in to its configured issuer if needed, then list the applications I can read. Return only their names and client IDs. If the issuer or permission is missing, explain what I need. Do not create or change anything.
+> Use the WalletAuth Skill with my existing test identity. Check the configured issuer and sign in if necessary. List only applications I can read. Return each name and client ID. If access is missing, explain why and stop. Do not create a wallet or change any application.
 
-The Skill uses `walletauth login` when needed and runs `walletauth list` with the caller’s read authority. The profile’s issuer and owner must match the task. Compare the names and client IDs with the expected test applications.
+The Skill checks the selected identity. The CLI signs a Sign-In with Ethereum (SIWE) challenge if needed and requests `clients:read` for `walletauth list`. The service checks the wallet and its permission before returning applications.
 
-| Outcome | Agent response |
+| Result | What the agent should report |
 | --- | --- |
-| Authorized applications | `Example application · example-client-id` |
-| Successful empty result | `No authorized applications` |
-| Issuer or access denied | Report the missing origin, eligibility or `clients:read` authority. Stop without listing or making changes. |
+| Authorized applications | For example, **Demo** · `example-client-id`. Compare with your known test registrations. |
+| Successful empty list | “No authorized applications.” This is a valid first result for a new identity. |
+| Permission denied | “The issuer denied read access.” Preserve the profile and ask the operator to check `clients:read`. |
+| Unavailable issuer | “I could not verify the test issuer.” Stop before signing or switching services. |
 
-Run `walletauth logout` to end the current session. Use `walletauth identity` in a later session to confirm the same identity, then sign in again if needed. If logout fails, report it and keep the protected state for recovery.
+## Reuse the identity {#reuse-the-identity}
+
+End the current session when you are finished.
+
+```sh
+walletauth logout
+```
+
+After a confirmed logout, reopen the agent with the same private state and run `walletauth identity`. Compare the issuer and wallet address with the earlier result. They should match. A new authorized task can start a new session with that wallet.
+
+## Troubleshooting {#troubleshooting}
+
+| Symptom | What to do |
+| --- | --- |
+| Wrong executable or Skill version | Inspect `command -v walletauth` and the reported `skill_path`. Install the matching pair and reopen the project. |
+| Agent cannot find its Skill | Confirm the selected runtime, install scope and all three files. Restart the session from the project root. |
+| Discovery or TLS check failed | Check the exact origin, certificate trust and enabled test profile with the operator. Keep certificate verification enabled. |
+| Identity differs after restart | Check the Linux account and `$XDG_STATE_HOME/walletgate` or `~/.local/state/walletgate`. Preserve the files. |
+| Logout could not be confirmed | Keep recovery state and report that the session may still be active. |
+
+[Home](/) · [More Skill prompts](/skills/) · [CLI reference](/cli/) · [API reference](/api/) · [Published setup guide](https://walletauth.dev/get-started/)

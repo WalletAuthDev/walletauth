@@ -1,114 +1,191 @@
 +++
-title = "Skills"
+title = "WalletAuth Skills for AI agents"
 description = "Use the released WalletAuth Skill or the repository-local human-delegated companion for authorized tasks."
 +++
 
-Use the released `walletauth` Skill for a persistent test identity. Use the repository-local `walletgate-cli` companion when a human wallet owner needs to approve delegated access. Each example is a task for one of these two Skills.
+Ask your agent to sign in, check its permissions or manage an OAuth application. First choose **whose wallet owns the application**. That determines which Skill the agent should use and who must approve the task.
 
-<!-- shared:issuer-availability -->
+| Owner | Skill | Where it runs | How access works |
+| --- | --- | --- | --- |
+| The agent’s own Ethereum wallet | [`walletauth`](#released-skill) | Released Skill for Codex, Claude Code and OpenClaw on Linux | A persistent local wallet signs in to an explicitly enabled development or test issuer. |
+| A human wallet owner | [`walletgate-cli`](#delegated-skill) | Repository-local companion for Codex in a reviewed WalletAuth checkout | The human signs in through a browser and approves selected application permissions or registration. |
 
-## Set up a Skill {#setup}
+The examples below are tasks for these two Skills. Install the Skill once and reuse it across tasks. The CLI handles signing, tokens and credential storage. Keep private keys, recovery phrases, signatures, cookies, tokens, secret files and their contents out of prompts.
 
-### Released WalletAuth Skill {#released-skill}
+## Find a task {#find-a-task}
 
-Use Linux with Node.js 22.22.0 or later, npm 10 or later for npm installation and util-linux `flock`. The executable is `walletauth` and the supported runtimes are Codex, Claude Code and OpenClaw.
+| Capability | Examples |
+| --- | --- |
+| [Identity](#identity) | [Inspect](#inspect-identity) · [Initialize](#initialize-identity) · [Check after restart](#check-after-restart) |
+| [Authentication](#authentication) | [Sign in](#sign-in) · [Sign out](#sign-out) |
+| [Authorization](#authorization) | [Ask for read access](#read-authority) · [Delegate to an agent](#delegated-read) · [Prepare a registration](#prepare-registration-authority) |
+| [Application Management](#application-management) | [List](#list-applications) · [Inspect Demo](#inspect-application) · [Register](#register-application) · [Resume](#resume-registration) · [Register a machine](#register-a-machine) · [Update](#update-application) · [Delete](#delete-application) |
+
+## Set up a Skill {#set-up-a-skill}
+
+### Install walletauth {#released-skill}
 
 <!-- verified:start -->
+Use the [released Skill](/skills/walletauth/@RELEASE_VERSION@/SKILL.md) with [CLI @RELEASE_VERSION@](@RELEASE_GITHUB@) on Linux. You need Node.js 22.22.0 or later, npm 10 or later, util-linux `flock` and a writable npm prefix on `PATH`. The operator must explicitly enable autonomous management on a freshly initialized development or test deployment.
+
 ```sh
 npm install --global --ignore-scripts walletauth-cli@@RELEASE_VERSION@
 walletauth --version
+```
+
+Confirm `@RELEASE_VERSION@`, then run the row for your runtime from the project root.
+<!-- verified:end -->
+
+<!-- release:unavailable -->
+
+| Agent | Installation | Project directory |
+| --- | --- | --- |
+| Codex | `walletauth setup skills --agent codex --scope project` | `.agents/skills/walletauth` |
+| Claude Code | `walletauth setup skills --agent claude-code --scope project` | `.claude/skills/walletauth` |
+| OpenClaw | `walletauth setup skills --agent openclaw --scope project` | `skills/walletauth` |
+
+Use `--scope user` or `--global` in place of `--scope project` for a user installation. Verify that `skill_path` contains `SKILL.md`, `LICENSE` and `references/workflow.md`. Start a new agent session and confirm the Skill is available.
+
+<!-- verified:start -->
+```sh
 walletauth doctor --skill-version @RELEASE_VERSION@
 ```
 
-Expect version `@RELEASE_VERSION@` and diagnostic `status: success`. Compare a downloaded release tarball with SHA-256 `@RELEASE_SHA256@` before installing the file. Stop on a mismatch and reinstall the matching versions. See the [versioned Skill artifact](/skills/walletauth/@RELEASE_VERSION@/SKILL.md) and [release evidence](@RELEASE_GITHUB@).
+Expect `status` of `success` and version `@RELEASE_VERSION@`. If installing from an archive, compare its SHA-256 with `@RELEASE_SHA256@` before installation. Stop on a mismatch.
+
+Before wallet work, set `TRUSTED_ORIGIN` to the operator-confirmed HTTPS origin without a path or trailing slash. HTTP is permitted only on a development loopback address. Check the issuer anonymously.
+
+```sh
+walletauth doctor --skill-version @RELEASE_VERSION@ --origin "$TRUSTED_ORIGIN"
+```
 <!-- verified:end -->
-<!-- release:unavailable -->
 
-<!-- shared:skill-install -->
+If the deployment check fails, keep the existing wallet and report the failure. Never substitute a different origin. Unless a prompt explicitly names the delegated companion, use the released `walletauth` Skill below.
 
-In a new agent session, invoke `walletauth` and state the authorized task, issuer and limits. Keep private keys, signatures, tokens and client secrets out of prompts.
+### Prepare walletgate-cli {#delegated-skill}
 
-### Repository-local delegated companion {#delegated-skill}
+Use the [repository-local Skill](https://github.com/WalletAuthDev/walletauth/blob/main/.agents/skills/walletgate-cli/SKILL.md) for a human-owned application. Open a reviewed [WalletAuth checkout](https://github.com/WalletAuthDev/walletauth) in Codex on Linux with Node.js 22.22.0 or later and npm. With approval to install the checkout’s locked dependencies, run from its root.
 
-Use a reviewed WalletAuth checkout on Linux with Node.js 22.22.0 or later. Install locked dependencies with `npm ci`. Open Codex in the checkout and confirm it finds `.agents/skills/walletgate-cli/SKILL.md`. Invoke `walletgate-cli` there and run commands from that checkout with the `npm run cli --` prefix. The standalone release ships the `walletauth` Skill.
+```sh
+npm ci
+npm run cli -- help
+```
 
-The human confirms the trusted service, signs in with their wallet and selects permissions per application or separate registration authority. The agent passes the generated approval URL to the human and waits. Device login provides a `/device` URL and code for a separate browser. For SSH-forwarded login, use the exact local forwarding command printed by the CLI. Rejection or expiry ends the task until the owner explicitly retries.
-
-**On this page**
-
-- Identity and access · [Inspect](#inspect-identity) · [Initialize](#initialize-identity) · [Sign in](#sign-in) · [Sign out](#sign-out) · [Request read authority](#read-authority)
-- Applications · [List and inspect](#list-applications) · [Register](#register-application) · [Resume](#resume-registration) · [Update](#update-application) · [Delete](#delete-application) · [Wait for delegated approval](#delegated-read)
+Confirm Codex sees `.agents/skills/walletgate-cli/SKILL.md`. Invoke `walletgate-cli` by name, give it the owner-confirmed origin and describe the exact target and allowed operations. Use the repository command prefix `npm run cli --`. The public installer distributes `walletauth` separately.
 
 ## Identity {#identity}
 
-### Inspect an existing identity {#inspect-identity}
+### Inspect a wallet {#inspect-identity}
 
-> Show my current WalletAuth identity on the configured test issuer. If none exists, stop.
+> Use WalletAuth to show my existing test identity and issuer. If this runtime has no identity, stop without creating one.
 
-Use `walletauth identity` and return the public `agent_id` and `issuer`. Missing or mismatched state calls for confirmation from the operator. This task does not create a wallet.
+The Skill runs `walletauth identity` locally. Expect public `agent_id`, wallet `address`, `chain_id` and `issuer`. If the state is missing, unreadable or unexpected, ask the operator to confirm the runtime. A public address alone cannot authorize a task.
 
-### Initialize a requested new identity {#initialize-identity}
+### Initialize a wallet {#initialize-identity}
 
-> Create a new identity for my explicitly enabled test issuer. Stop if an identity is already bound to a different issuer.
+> I authorize a new WalletAuth identity in this unused test runtime at the origin I confirmed. Check the deployment first. If an identity already exists, preserve it and stop.
 
-Confirm the requested initialization and `TRUSTED_ORIGIN`. Use `walletauth init --origin "$TRUSTED_ORIGIN"`. Expect public identity metadata. Preserve the existing profile on discovery failure or conflict.
+After the operator confirms a new identity is appropriate, the Skill runs `walletauth init --origin "$TRUSTED_ORIGIN"`. It reports public identity fields and stores the signing key locally. The OIDC user subject is the verified lowercase address. The `agent_id` combines that address with the issuer host. Discovery failures require investigation before continuing.
+
+### Check after restart {#check-after-restart}
+
+> Compare the current WalletAuth address and issuer with the public values from our previous session. Do not sign in or change state.
+
+Use `walletauth identity` again with the original protected storage. Report a match or explain which public field differs. A mismatch ends the task, even if another profile works.
 
 ## Authentication {#authentication}
 
 ### Sign in {#sign-in}
 
-> Sign in with my existing test identity and confirm the issuer.
+> Use my existing WalletAuth test identity to sign in to its configured issuer. Confirm the issuer and session expiry without showing credentials.
 
-Use `walletauth login` with the initialized owner on the eligible test issuer. Report the public identity and outcome. If the issuer is unavailable or rejects the proof, stop and report the issue.
+The CLI runs `walletauth login`. It handles the Sign-In with Ethereum (SIWE) message and signature. A successful session proves wallet control. If discovery, the challenge or verification fails, report the stage and stop. A login alone grants no permission to edit applications.
 
 ### Sign out {#sign-out}
 
-> End my current WalletAuth session for the configured test issuer.
+> End this agent’s WalletAuth session. Keep its identity available for my next task.
 
-Use `walletauth logout` for the current identity. Report successful completion only when verified. Preserve recovery state on failure. The next login can reuse the same identity.
+The Skill runs `walletauth logout`. Report the confirmed outcome. If the service cannot confirm logout, preserve the recovery state and report the uncertainty. A later login can reuse the same wallet.
 
 ## Authorization {#authorization}
 
-### Request only read authority {#read-authority}
+### Request read access {#read-authority}
 
-> Check whether I can list applications on my configured issuer. Request `clients:read` only.
+> Check whether my agent can obtain application read access. Request only `clients:read`. Do not retrieve the applications yet.
 
-Use `walletauth token --scope clients:read` for the eligible owner. Expect scope and expiry metadata. Keep the token in protected storage. If the scope is missing, report the denial and wait for authorization.
+The CLI runs `walletauth token --scope clients:read`. Report only the scope and expiry. A denial ends the task. A request for read access does not authorize a switch to another wallet or a broader scope.
+
+### Wait for human approval {#delegated-read}
+
+> Use walletgate-cli to request read access to my Demo application. Give me the approval link, wait for my decision, then list only what I approved.
+
+The companion initiates a delegated login for the human’s confirmed service.
+
+```sh
+npm run cli -- login --origin "$TRUSTED_ORIGIN" --label "Read Demo" --no-open --profile demo
+```
+
+Give the human the generated link. The owner signs in and selects read permission for Demo. **Wait for a successful callback** before running `npm run cli -- list --profile demo`. Denial or expiry ends the attempt. Use `npm run cli -- logout --profile demo` when the owner wants to revoke the grant.
+
+On a remote host with no browser, choose one of these alternatives before login.
+
+- **Device approval.** Run `npm run cli -- login --device --origin "$TRUSTED_ORIGIN" --profile demo`. Share the verification URL and public code. The owner compares the code, signs in, reviews the selection and approves continued access. Keep the confidential device code with the CLI.
+- **SSH forwarding.** Run `npm run cli -- login --origin "$TRUSTED_ORIGIN" --no-open --ssh-host "$SSH_HOST" --profile demo`. The owner establishes the printed SSH forward on the browser machine before opening the URL.
+
+### Prepare registration authority {#prepare-registration-authority}
+
+> For the approved Demo registration and its existing request ID, prepare a single-use initial access token for the callback `https://example.test/callback`. Do not create the application yet.
+
+The agent needs `clients:register` for the exact metadata. It runs `walletauth iat --request-id "$REQUEST_ID" --name Demo --redirect https://example.test/callback` and reports the expiry. Send a protected file path only to the authorized process. The token lasts at most five minutes and expires sooner if the grant ends. A denial requires separate registration permission. Ordinary `create` tasks handle this step internally.
 
 ## Application Management {#application-management}
 
-### List applications and inspect one {#list-applications}
+Examples use the fictional client ID `example-client-id`. Replace it with the exact ID returned by an authorized read. A name can identify several registrations.
 
-> List my authorized applications and show the redirect URIs for the one named Demo.
+### List applications {#list-applications}
 
-The target is the configured owner's application collection and the authority is `clients:read`. Use `walletauth list` then `walletauth get CLIENT_ID`. Return only permitted metadata. Ask for the exact ID if names are ambiguous. Report a successful empty result explicitly. On denied access, stop before attempting any change.
+> Use the WalletAuth Skill with my existing test identity. Sign in if needed, list the applications I can read and return only their names and client IDs. Make no changes.
+
+With `clients:read`, the Skill uses `walletauth list`. Example output is **Demo** · `example-client-id`. An empty successful list means there are no readable results. A denial means the list was unavailable.
+
+### Inspect Demo {#inspect-application}
+
+> Show the redirect URIs for Demo. If several applications have that name, ask me to choose the client ID.
+
+After an authorized list, use `walletauth get example-client-id` with read permission. Return the permitted redirect set. If the target is missing or inaccessible, report that result without creating a replacement.
 
 ### Register an application {#register-application}
 
-> Register Demo for `https://example.test/callback` on my configured issuer. Retain the request ID and provide the credential path to the authorized process only.
+> Register Demo with the single redirect URI `https://example.test/callback` under my test wallet. Save the request ID for recovery. Return the new client ID and keep credentials out of chat.
 
-The task must authorize the exact registration. Use `walletauth request-id`, then `walletauth create --request-id "$REQUEST_ID" --name Demo --redirect https://example.test/callback`. Creation obtains an authorized initial access token for the same metadata. Expect a client ID and a protected one-time secret path. On denial, report the reason and preserve the request ID.
+With explicit registration authority, allocate a UUID using `walletauth request-id`. Retain the returned `request_id` as `REQUEST_ID` together with the issuer, owner and complete metadata. Run `walletauth create --request-id "$REQUEST_ID" --name Demo --redirect https://example.test/callback`. Report the client ID. The CLI stores any one-time secret in a protected file. On denial or an uncertain result, keep the original ID.
 
-### Resume an interrupted registration {#resume-registration}
+### Resume a registration {#resume-registration}
 
-> Reconcile my interrupted Demo registration using the original request ID and metadata. Stop if either is missing.
+> Check whether the interrupted Demo registration completed. Reuse its original request ID, owner, name and callback. Stop if any value is missing.
 
-Use the same owner, request ID, name and redirect set with the same `create` command. A reconciled result returns public status and cannot recover its one-time secret. On an indeterminate outcome, retain the request ID and stop. A lost secret requires separately authorized recovery.
+Repeat the original authorized `create` with identical inputs. A replay can recover public metadata without returning the secret again. If the outcome remains uncertain, preserve the ID and stop. Lost secrets require separately authorized recovery.
+
+### Register a machine {#register-a-machine}
+
+> Register Demo Worker as a machine-only client using `client_secret_basic`. Allow it to read only its own registration. Do not enable sign-in, update or deletion.
+
+The agent needs registration and the applicable read authority. Use a fresh registration UUID and `walletauth create --request-id "$REQUEST_ID" --name "Demo Worker" --machine --auth-method client_secret_basic --self-operation read`. Expect a client ID and protected secret handoff. A delegated machine request also requires the human’s approval of the specific machine and operations. If denied, stop. The machine cannot list sibling applications.
 
 ### Update an application {#update-application}
 
-> Rename application `example-client-id` to Demo on my configured test issuer and keep its confirmed redirect set.
+> Rename `example-client-id` to Demo Reports. Keep its complete redirect set. I authorize reading the current configuration and verifying this change. Stop if the original redirects cannot be confirmed.
 
-Verify the owned ID and `clients:update` permission. Use `walletauth update` with the full desired name and redirect set. Request `clients:read` for verification only if authorized. On denial or uncertainty, report the target and verify the outcome before retrying.
+Use `clients:read` to inspect the exact owned client, then `clients:update` to submit the full replacement name and every confirmed redirect URI. If its only callback is `https://example.test/callback`, use `walletauth update example-client-id --name "Demo Reports" --redirect https://example.test/callback --scope clients:read`. Verify the outcome. Never guess missing redirect values.
 
 ### Delete an application {#delete-application}
 
-> Permanently delete my application `example-client-id`. I confirm that exact target and the permanent deletion.
+> I confirm permanent deletion of `example-client-id` on the verified test issuer. Delete that registration only. Stop if the owner or target differs.
 
-Verify the issuer, ownership, delete policy and `clients:delete`. Run `walletauth delete example-client-id --yes` after explicit authorization and target confirmation. Expect a structured deletion outcome. On denial or an indeterminate result, report it. An authorized read can verify the application is absent.
+The Skill checks the task, exact target, enabled deletion policy and `clients:delete`. Only then may it run `walletauth delete example-client-id --yes`. Report a confirmed deletion or the specific uncertainty. Verify an uncertain result by reading only when separately authorized. Never repeat a destructive action on assumption.
 
-### Wait for delegated approval {#delegated-read}
+## Working on a human-owned application {#working-on-a-human-owned-application}
 
-> Ask me to approve read access to my Demo application, then list the applications I authorized.
+Use the same target and task boundaries after [human approval](#delegated-read). The companion can run `npm run cli -- get example-client-id --profile demo` after a read grant. For a new registration, request registration consent separately. Managing a newly registered client requires another owner grant for that client. Never treat a successful read as approval for an update or deletion.
 
-With the repository-local companion, run `npm run cli -- login --origin "$TRUSTED_ORIGIN" --label "Read Demo" --no-open`. Pass the generated URL to the human. Wait for login after the owner approves read access on the exact application. Then run `npm run cli -- list` and report only approved applications. On denial or expiry, stop. Different access requires a new human grant.
+[Home](/) · [Get Started](/get-started/) · [CLI](/cli/) · [API](/api/) · [Published Skills reference](https://walletauth.dev/skills/)

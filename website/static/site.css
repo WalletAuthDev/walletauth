@@ -2,19 +2,16 @@
 
 .walletauth-home { padding-block: clamp(1.8rem, 5vw, 4.5rem); }
 .walletauth-home article { max-width: 54rem; margin-inline: auto; }
-.walletauth-home h1 { max-width: 16ch; font-size: clamp(2.1rem, 5.25vw, 4.75rem); line-height: 1.06; letter-spacing: -.05em; }
 .walletauth-home #walletauth-knowledge > p:first-child { max-width: 56ch; font-size: clamp(1.05rem, 2vw, 1.28rem); }
-.walletauth-home #walletauth-knowledge > p:nth-of-type(2) { padding: .75rem 1rem; border-inline-start: .2rem solid #0e7466; background: #e8f5f0; color: #163b32; }
-.dark .walletauth-home #walletauth-knowledge > p:nth-of-type(2) { border-color: #57bfab; background: #17332e; color: #d1f4e9; }
-.walletauth-home #walletauth-knowledge > p:nth-of-type(3) strong > a { display: inline-block; padding: .55rem .85rem; margin: .2rem .5rem .2rem 0; border-radius: .375rem; background: #086457; color: #fff; text-decoration: none; }
-.dark .walletauth-home #walletauth-knowledge > p:nth-of-type(3) strong > a { background: #8ce3cd; color: #112a23; }
+.walletauth-home #walletauth-knowledge > blockquote:first-of-type { padding: .75rem 1rem; border-inline-start: .2rem solid #0e7466; background: #e8f5f0; color: #163b32; }
+.dark .walletauth-home #walletauth-knowledge > blockquote:first-of-type { border-color: #57bfab; background: #17332e; color: #d1f4e9; }
+.walletauth-home #walletauth-knowledge > p strong > a[href="/get-started/"] { display: inline-block; padding: .55rem .85rem; margin: .2rem .5rem .2rem 0; border-radius: .375rem; background: #086457; color: #fff; text-decoration: none; }
+.dark .walletauth-home #walletauth-knowledge > p strong > a[href="/get-started/"] { background: #8ce3cd; color: #112a23; }
 .walletauth-formats { margin-block: 1.5rem; }
 :focus-visible { outline: .15rem solid #0e7466; outline-offset: .18rem; }
 .dark :focus-visible { outline-color: #81e6d3; }
 pre { max-width: 100%; overflow-x: auto; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; } }
-
-.walletauth-home #walletauth-knowledge > p:nth-of-type(3) > a { display: inline-block; white-space: nowrap; }
 
 .walletauth-header { border-bottom: 1px solid #d7e1de; }
 .dark .walletauth-header { border-color: #33443f; }
@@ -27,16 +24,20 @@ pre { max-width: 100%; overflow-x: auto; }
 .walletauth-tools { flex: 0 0 auto; }
 .walletauth-document { min-width: 0; max-width: 64rem; margin-inline: auto; padding: clamp(1.65rem, 5vw, 3.75rem) clamp(1rem, 4vw, 3rem); }
 .walletauth-document h1 { font-size: clamp(2.1rem, 6vw, 3.55rem); line-height: 1.1; font-weight: 760; letter-spacing: -.045em; }
+.walletauth-home h1 { max-width: 25ch; font-size: clamp(1.9rem, 4vw, 3.55rem); }
 .walletauth-document h2, .walletauth-document h3 { overflow-wrap: anywhere; }
 #walletauth-knowledge { overflow-wrap: anywhere; }
 #walletauth-knowledge table { max-width: 100%; }
 #walletauth-knowledge td { min-width: 6ch; }
 #walletauth-knowledge pre { overflow-wrap: normal; }
 .walletauth-home #walletauth-knowledge > p:first-child { margin-top: 1.15rem; }
-.walletauth-home #walletauth-knowledge > p:nth-of-type(2) { max-width: 56ch; }
+.walletauth-home #walletauth-knowledge > p:nth-of-type(3) { max-width: 56ch; }
 @media (max-width: 600px) {
   .walletauth-header-inner { flex-wrap: wrap; justify-content: space-between; gap: .25rem; padding: .45rem .8rem .35rem; }
   .walletauth-nav { order: 3; flex: 0 0 100%; justify-content: space-between; }
   .walletauth-nav a { padding-inline: .34rem; font-size: .84rem; }
   .walletauth-home { padding-top: 2rem; }
+  .walletauth-home h1 { font-size: clamp(1.7rem, 6.5vw, 2.25rem); }
+  .walletauth-home #walletauth-knowledge > p:nth-of-type(-n+3) { margin-block: .75rem; font-size: 1rem; line-height: 1.45; }
+  .walletauth-home #walletauth-knowledge > blockquote:first-of-type { margin-block: .95rem; font-size: .9375rem; line-height: 1.45; }
 }

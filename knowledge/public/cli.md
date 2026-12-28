@@ -1,39 +1,51 @@
 +++
-title = "CLI"
+title = "WalletAuth CLI reference"
 description = "WalletAuth standalone commands, options, permissions, outputs and human-delegated repository commands."
 +++
 
-Use `walletauth` for a persistent autonomous test identity. For human-delegated work, use `npm run cli --` from the reviewed WalletAuth checkout. The two interfaces use separate protected state and authorization flows.
+Use `walletauth` on Linux to give an agent a persistent Ethereum wallet identity, sign in with that wallet and manage its authorized OAuth applications. For a human-owned wallet, the repository CLI waits for the owner’s approval.
 
-<!-- shared:issuer-availability -->
+> **Availability**
+> Autonomous management requires a freshly initialized development or test deployment with the agent profile explicitly enabled. Use the matching CLI and Skill release. Commands on this page target `@RELEASE_VERSION@`.
 
 ## Command index {#command-index}
 
-| Capability | Standalone `walletauth` | Repository `npm run cli --` |
+| Purpose | Installed CLI | Reviewed repository checkout |
 | --- | --- | --- |
-| Utilities | [help and version](#help-and-version), [doctor](#doctor), [setup and setup skills](#setup) | [help](#delegated-help) |
-| [Identity](#identity) | [init](#init), [identity](#inspect-identity) | [agent mode](#agent-mode) |
-| [Authentication](#authentication) | [login](#login), [logout](#logout) | [login and logout](#delegated-login) |
-| [Authorization](#authorization) | [token](#token), [iat](#iat) | [device and SSH login](#device-and-ssh), [iat](#delegated-iat) |
-| [Application management](#application-management) | [request-id](#request-id), [create](#create), [list](#list-applications), [get](#get), [update](#update), [delete](#delete) | [create, list, get, update and delete](#delegated-applications), [machine registration](#machine-options) |
+| Prepare | [Install or run](#install) · [help and version](#help-and-version) · [doctor](#doctor) · [setup and setup skills](#setup) | [Repository help](#delegated-help) |
+| [Identity](#identity) | [identity](#inspect-identity) · [init](#init) | [Agent mode](#agent-mode) |
+| [Authentication](#authentication) | [login](#login) · [logout](#logout) | [Delegated login](#delegated-login) · [device or SSH](#device-and-ssh) · [delegated logout](#delegated-logout) |
+| [Authorization](#authorization) | [token](#token) · [iat](#iat) | [Delegated IAT](#delegated-iat) |
+| [Application Management](#application-management) | [request-id](#request-id) · [create](#create) · [list](#list-applications) · [get](#get) · [update](#update) · [delete](#delete) | [Delegated commands](#delegated-applications) · [machine options](#machine-options) |
+
+[Output and protected state](#conventions) · [Recovery and exit codes](#recovery-and-exit-codes)
 
 ## Install or run {#install}
 
-Requirements are Linux, Node.js 22.22.0 or later, npm 10 or later for npm installation and util-linux `flock`. Use a writable prefix on `PATH`. Keep certificate verification enabled.
+Use Linux, Node.js 22.22.0 or newer, npm 10 or newer for installation and util-linux `flock` with `-w` and `-E`. Keep TLS verification enabled. Choose one of four methods.
 
 <!-- verified:start -->
-| Consumption method | Command |
+| Method | Command |
 | --- | --- |
 | Pinned npm install | `npm install --global --ignore-scripts walletauth-cli@@RELEASE_VERSION@` |
-| On-demand npm | `npx --yes --package walletauth-cli@@RELEASE_VERSION@ walletauth --version` |
-| Verified GitHub release URL | `npm install --global --ignore-scripts "@RELEASE_TARBALL@"` |
-| Verified local tarball | `npm install --global --ignore-scripts ./walletauth-cli-@RELEASE_VERSION@.tgz` |
+| On demand | `npx --yes --package walletauth-cli@@RELEASE_VERSION@ walletauth --version` |
+| GitHub release URL | `npm install --global --ignore-scripts "@RELEASE_TARBALL@"` |
+| Verified local archive | `npm install --global --ignore-scripts ./walletauth-cli-@RELEASE_VERSION@.tgz` |
 
-Compare the exact tarball bytes with SHA-256 `@RELEASE_SHA256@` before either tarball install. The [GitHub release](@RELEASE_GITHUB@) provides its checksum and provenance. Run `walletauth --version` to confirm `@RELEASE_VERSION@`. For on-demand commands, replace `--version` with the desired operation. Add `--prefix "$USER_CLI_PREFIX"` to an install if needed and put its `bin` directory on `PATH`.
+For on-demand use, replace `--version` with the desired command. For a private npm location, add `--prefix "$HOME/.local"` to the global install and put `$HOME/.local/bin` on the agent’s `PATH`.
+
+Check the [published release](@RELEASE_GITHUB@) and its provenance. Before an archive installation, download [the exact tarball](@RELEASE_TARBALL@) and compare its SHA-256. Installing the verified local copy ensures npm uses the bytes you checked.
+
+```sh
+sha256sum walletauth-cli-@RELEASE_VERSION@.tgz
+```
+
+Expected digest is `@RELEASE_SHA256@`. Stop on any discrepancy. After installation, verify `walletauth --version` prints `@RELEASE_VERSION@`.
 <!-- verified:end -->
+
 <!-- release:unavailable -->
 
-### help and version {#help-and-version}
+### Help and version {#help-and-version}
 
 ```sh
 walletauth help
@@ -42,196 +54,315 @@ walletauth version
 walletauth --version
 ```
 
-`walletauth` with no arguments also displays help. These read-only utilities take no options and require no issuer or wallet. Expect command usage or a plain version. If missing, verify the installed executable and `PATH`.
+Running `walletauth` alone also prints help. These commands need no options, wallet or issuer. If the binary is missing or the version differs, check `command -v walletauth` and the npm prefix.
 
-### doctor {#doctor}
+### Doctor {#doctor}
 
-Syntax `walletauth doctor [--origin ORIGIN] [--skill-version VERSION]`. It checks runtime and artifact integrity. The optional matching version is the release Skill version. An explicit origin also checks issuer eligibility. With no origin, software diagnostics can succeed without configuring an issuer.
+`walletauth doctor [--skill-version VERSION] [--origin ORIGIN]` checks the runtime and packaged files. Pass the Skill version to verify compatibility. Add an origin for anonymous provider discovery. No wallet or grant is required.
 
 <!-- verified:start -->
 ```sh
 walletauth doctor --skill-version @RELEASE_VERSION@
+walletauth doctor --skill-version @RELEASE_VERSION@ --origin "$TRUSTED_ORIGIN"
 ```
 <!-- verified:end -->
 
-Expect `{"status":"success","version":"@RELEASE_VERSION@"}` with diagnostic fields. A mismatch or incompatible issuer exits 2. Stop before wallet operations, reinstall the matched release or confirm the exact enabled test deployment.
+Set `TRUSTED_ORIGIN` to the operator-confirmed HTTPS origin without a path or trailing slash. Only loopback development may use HTTP. The expected issuer is the origin followed by `/api/auth`. Check the exact token and revocation endpoints and the advertised wallet-session grant.
 
-### setup and setup skills {#setup}
+<!-- verified:start -->
+Success includes `{"status":"success","version":"@RELEASE_VERSION@"}`. Exit 2 means the wrapper could not complete the check. Verify the release pair, certificate trust, endpoint bindings and test profile before signing.
+<!-- verified:end -->
 
-Use `walletauth setup [skills] --agent TARGET [--scope project|user | --global]`. Explicitly select a scope. `--global` selects user scope, and cannot be combined with project scope. `setup` installs the matching CLI and complete Skill. `setup skills` installs only the Skill unless `--install-cli` is supplied. To install a reviewed local CLI tarball, supply both `--tarball PATH` and `--sha256 DIGEST` to CLI-installing mode. Check that the archive and manifest match the selected release. None of these commands initializes an identity or asks for a signature.
+### Setup and setup skills {#setup}
 
-<!-- shared:skill-install -->
+| Syntax | Effect |
+| --- | --- |
+| `walletauth setup --agent TARGET --scope SCOPE` | Installs or verifies the CLI and installs the complete Skill. |
+| `walletauth setup skills --agent TARGET --scope SCOPE` | Installs the Skill using the current CLI. Add `--install-cli` to include CLI installation. |
+
+Select one target and scope. Run a project installation from the project root.
 
 ```sh
-walletauth setup --agent codex --scope project --tarball "$REVIEWED_TARBALL" --sha256 "$REVIEWED_SHA256"
+walletauth setup skills --agent codex --scope project
 ```
 
-Expect success with `skill_path`, `scope`, `runtime`, `skill_changed` and `cli_changed`. Exit 2 indicates invalid scope, unsupported runtime, integrity mismatch, protected destination conflict or incomplete setup. Inspect the reported path and verified package before retrying. Keep wallet storage outside the installed tools and project.
+| Target | Project path | User installation |
+| --- | --- | --- |
+| `codex` | `.agents/skills/walletauth` | `walletauth setup skills --agent codex --scope user` |
+| `claude-code` | `.claude/skills/walletauth` | `walletauth setup skills --agent claude-code --global` |
+| `openclaw` | `skills/walletauth` | `walletauth setup skills --agent openclaw --global` |
 
-### Output, protected state and retry {#conventions}
+`--global` selects user scope and conflicts with project scope. For installation from a reviewed archive, supply `--tarball` and `--sha256` together in a mode that installs the CLI. The archive must be a regular file no larger than 8 MiB.
 
-Standalone operations return JSON `status: success` on stdout. Failure goes to stderr with `status` such as `terminal`, `recoverable` or `indeterminate`, an `error` and an agent error `code` when available. Success exits 0. Wrapper runtime or setup input failure exits 2. Agent operation failures generally exit 1, with CLI input, compatibility or authorization conditions using their applicable nonzero code. Read the JSON as well as exit status.
+<!-- verified:start -->
+```sh
+walletauth setup --agent codex --scope project \
+  --tarball ./walletauth-cli-@RELEASE_VERSION@.tgz \
+  --sha256 @RELEASE_SHA256@
+```
+<!-- verified:end -->
 
-Agent state lives under `$XDG_STATE_HOME/walletgate` or `~/.local/state/walletgate`, one protected runtime per issuer and identity. Use an absolute private state home outside projects, installed tools and Skill directories. State directories use mode `0700`, files `0600` and commands sharing a runtime serialize with `flock`. Keep wallet keys, credentials and actual signatures out of model context, shell arguments and logs. Hand off an authorized protected path to the intended application process.
+Check `runtime`, `scope`, `skill_path`, `skill_changed` and `cli_changed`. Confirm `SKILL.md`, `LICENSE` and `references/workflow.md` exist at the returned path. Reopen the agent session. Setup never initializes a wallet. On exit 2, inspect the selected target, permissions, archive and any existing modified Skill. Preserve unrelated files.
 
-Keep a stable request ID and original metadata for registration retries. Resolve uncertain writes with authorized reads when available. Stop on revocation, a mismatched owner, unsupported origin or an unknown denial. Verify TLS and trust settings before retrying connectivity failures.
+### Repository help {#delegated-help}
+
+From a reviewed [WalletAuth checkout](https://github.com/WalletAuthDev/walletauth) on Linux, install locked dependencies once and inspect the local interface.
+
+```sh
+npm ci
+npm run cli -- help
+```
+
+Help prints the local command list without signing in. The prefix `npm run cli --` selects the repository CLI. Its default mode is human delegation. Its explicit `--agent` mode uses a wallet owned by the agent.
+
+## Output and protected state {#conventions}
+
+The installed CLI reports successful operations on stdout as JSON with `status` set to `success`. Help and version are plain text. On errors, inspect stderr, the exit code and any `error`, `status` or `code` fields. Examples show public fields or shortened results.
+
+- Store state under `$XDG_STATE_HOME/walletgate` or, by default, `~/.local/state/walletgate`. Keep the directory outside source trees, Skill folders and installed tools. Use private directories (`0700`) and files (`0600`).
+- The agent runtime binds one wallet to one issuer. It serializes access with `flock`. A delegated profile stores separate credentials. The legacy name `walletgate` in storage and protocol identifiers is intentional.
+- Keep wallet keys, signatures, cookies, tokens and client secrets out of shell arguments, chats and logs. Give an authorized application process only the protected path it needs.
+- In examples, `example-client-id` and `https://example.test/callback` are fictional. Use an exact ID from an authorized read and the full registered redirect set for real work. Each write is a separate example requiring approval.
 
 ## Identity {#identity}
 
-### init {#init}
-
-Syntax `walletauth init --origin ORIGIN`. On a pre-provisioned standalone runtime, `AGENT_AUTH_ORIGIN` supplies the origin when the option is omitted. An explicit origin takes precedence. The operator must confirm an eligible local or test origin and authorize creating a new identity.
-
-```sh
-walletauth init --origin "$TRUSTED_ORIGIN"
-```
-
-An HTTPS origin has no path or trailing slash. HTTP is supported only for loopback development. `init` stores a new key locally when none exists and returns `agent_id` and `issuer`. Using the same trusted origin reuses the existing identity. Discovery or issuer conflict exits nonzero. Preserve the existing runtime and confirm the intended origin.
-
-### identity {#inspect-identity}
+### Inspect identity {#inspect-identity}
 
 ```sh
 walletauth identity
 ```
 
-No arguments. Read public metadata for the existing identity. Does not require network or create a wallet. Expect `agent_id` and exact `issuer`. Missing or unreadable state is an error. Check protected state permissions and only initialize if the operator explicitly requests a new identity.
+No arguments or network calls. Reads public fields from the existing runtime, including `agent_id`, `issuer`, `address` and `chain_id`. The agent label has the form `address@host`. The verified user’s OpenID Connect subject is the lowercase Ethereum address. The application client ID is separate.
+
+If the wallet is missing or unreadable, check the Linux user, private state path and permissions. An unexpected identity requires operator review.
+
+### Init {#init}
+
+```sh
+walletauth init --origin "$TRUSTED_ORIGIN"
+```
+
+Run only for an explicitly requested new identity after checking the origin. An installed runtime may alternatively read `AGENT_AUTH_ORIGIN` when `--origin` is omitted. The explicit flag wins.
+
+Initialization verifies the service and creates a protected local wallet if none exists. It returns public identity fields. Running it against the same valid profile reuses that wallet. A different issuer or damaged state stops initialization. Preserve the files and resolve the conflict.
 
 ### Repository agent mode {#agent-mode}
 
-In a reviewed checkout, `npm run cli -- init --agent --origin "$TRUSTED_ORIGIN"` initializes the local development runtime. Add `--agent` to the standalone operation’s equivalent repository invocation, such as `npm run cli -- identity --agent`. This repository mode uses the development setup and the same agent operation syntax. Supply the origin explicitly for initialization. It has no standalone `setup`, `doctor` or version compatibility wrapper. It does not accept delegated profile, device, SSH or label flags. Use the standalone binary for the verified release.
+```sh
+npm run cli -- identity --agent
+```
+
+For an authorized new development runtime, use `npm run cli -- init --agent --origin "$TRUSTED_ORIGIN"`. Add `--agent` to the corresponding repository operation, for example `npm run cli -- list --agent`. Do not combine agent mode with delegated profile, state directory, device, SSH, label or browser flags. The repository mode lacks the standalone release’s `doctor`, `setup` and version checks.
 
 ## Authentication {#authentication}
 
-### login {#login}
+### Login {#login}
 
 ```sh
 walletauth login
 ```
 
-Sign in headlessly with the initialized owner at its configured eligible issuer. Takes no parameters. The CLI handles the challenge, signature and protected session. Expect `status: success`, public identity and session expiry where applicable. Failure leaves no confirmed new session. Report the issuer or proof error and stop on unknown denial.
+No arguments. The CLI obtains a Sign-In with Ethereum (SIWE) challenge, checks the wallet and service, signs locally and protects the session. Success includes the public identity and `session_expires_at`. On failed discovery or proof, stop and check the issuer. Subsequent authorized commands can reuse the session or sign in when needed.
 
-### logout {#logout}
+### Logout {#logout}
 
 ```sh
 walletauth logout
 ```
 
-Takes no arguments. End the current autonomous session at its configured issuer and clear the corresponding local session state after confirmation. Success reports `logged_out: true`. The persistent identity can be reused. On revocation failure, preserve recovery state and report the incomplete outcome.
+No arguments. Ends the agent session and clears its local session credentials on success. Expect `{"logged_out":true,"status":"success"}`. The wallet remains available. Preserve recovery state and report an unconfirmed logout if revocation fails.
 
-### Repository help {#delegated-help}
-
-Run `npm run cli -- help` from a reviewed checkout with `npm ci` completed. This prints the local command list without a wallet or issuer.
-
-### Delegated login and logout {#delegated-login}
+### Delegated login {#delegated-login}
 
 ```sh
 npm run cli -- login --origin "$TRUSTED_ORIGIN" --label "Review Demo" --no-open --profile demo
+```
+
+The owner signs in with a wallet, reviews the request and selects the permitted actions on each application. Registration is a separate choice. Wait for the callback. Success identifies `owner`, `authorization_id`, `permissions` and `registration`. A successful replacement invalidates the prior grant for that profile. If the user denies the request or it expires, stop.
+
+| Option | Meaning |
+| --- | --- |
+| `--origin ORIGIN` | Required for login. Choose a different profile for a different service. |
+| `--label LABEL` | Human-readable request label, 1–80 characters. Default is `CLI`. |
+| `--no-open` | Print the authorization URL and wait on the loopback listener. Default behavior opens a browser. |
+| `--profile NAME` | All delegated commands. Defaults to `default`. Use 1–64 letters, digits, underscores or hyphens. |
+| `--state-dir ABSOLUTE_PATH` | All delegated commands. Overrides the private state directory. Use the same selection throughout a task. |
+
+### Device or SSH {#device-and-ssh}
+
+For a remote terminal, choose **one** login method.
+
+```sh
+npm run cli -- login --device --origin "$TRUSTED_ORIGIN" --profile remote
+```
+
+Give the owner the verification URL and public code. The owner checks the code on `/device` and approves the exact permissions and continued access. The CLI keeps the device code private and polls at the service’s interval. Ctrl+C stops local polling. Start a new authorized login if redemption succeeded but its response was lost.
+
+```sh
+npm run cli -- login --origin "$TRUSTED_ORIGIN" --no-open --ssh-host "$SSH_HOST" --profile remote
+```
+
+For SSH, use the confirmed remote host. Establish the printed `ssh_forward` command on the browser machine before opening the approval URL. The callback must reach the initiating CLI. `--device` and `--ssh-host` are mutually exclusive. Both flows use the same profile and grant rules.
+
+### Delegated logout {#delegated-logout}
+
+```sh
 npm run cli -- logout --profile demo
 ```
 
-`login` requires `--origin ORIGIN`. Label defaults to `CLI`. `--label LABEL` accepts 1–80 characters. It opens the browser by default. `--no-open` prints the approval URL and keeps the CLI waiting on its loopback callback. The human signs in, reviews targets and selects registration and any per-app actions. The result identifies the owner, authorization ID and permissions. Denial or expiry exits 3. Reauthorize with the intended owner and matching profile. A successful replacement invalidates the old authorization for that profile.
-
-All delegated operations accept `--profile NAME` (default `default`) and `--state-dir ABSOLUTE_PATH` (default `$XDG_STATE_HOME/walletgate` or `~/.local/state/walletgate`). Keep the directory mode `0700` and files `0600`. Reauthorize with a separate profile for another issuer. `logout` revokes the current grant and returns `logged_out: true`. Exit 4 retains its credentials for retry or browser revocation at `/#authorizations` on that service.
+Revokes the profile’s grant. Expect `logged_out` set to `true`. Exit 4 means revocation remains incomplete. Keep protected credentials for retry or use the verified owner’s `/#authorizations` view on the service.
 
 ## Authorization {#authorization}
 
-### token {#token}
+### Token {#token}
 
 ```sh
 walletauth token --scope clients:read
 ```
 
-The eligible owner may repeat `--scope SCOPE` for explicitly authorized operations, including `clients:read`, `clients:update`, `clients:delete` and `clients:register` where allowed by policy. Request the minimum needed. Supply at least one authorized scope for an explicit token request. The result reports scopes and expiry. Token bytes stay protected. On missing authority, stop and report the refused scope.
+Explicitly request an owner token by repeating `--scope` once per distinct permission. Choose only approved scopes. The result gives `scope` and `expires_at`. Token bytes remain private. On denial, stop and identify the missing permission.
 
-### iat {#iat}
+| Scope | Allowed purpose within the owner’s applications |
+| --- | --- |
+| `clients:read` | List or inspect applications. |
+| `clients:register` | Prepare an authorized registration. |
+| `clients:update` | Change an existing name and redirect set. |
+| `clients:delete` | Permanently remove a confirmed target when deletion is enabled. |
+
+Ordinary application commands request their own required scope. An explicit `token` command is optional. Only `update` and `delete` accept an extra `--scope clients:read` for authorized verification of an uncertain write.
+
+### IAT {#iat}
+
+An initial access token (IAT) authorizes a single registration. Set `REQUEST_ID` to the UUID from [request-id](#request-id). Use this command when another authorized process needs a registration ticket.
 
 ```sh
 walletauth iat --request-id "$REQUEST_ID" --name Demo --redirect https://example.test/callback
 ```
 
-An explicitly authorized registration needs a stable UUID, name, full redirect set and applicable [machine options](#machine-options). `iat` obtains a single-use five-minute initial access token for those inputs and stores it in protected state. The result gives `iat_file`, `expires_at` and the request ID. A registration denial or indeterminate outcome calls for reporting and keeping the same ID and metadata, not creating a new request.
+Supply the exact registration metadata and any [machine options](#machine-options). Requires `clients:register` plus applicable machine permissions. Expect `iat_file`, `expires_at` and `request_id`. The ticket lasts at most five minutes and cannot outlive its grant. This step creates no application. Preserve the ID after a failure. Normal `create` handles its own IAT.
 
-### Device and SSH login {#device-and-ssh}
-
-```sh
-npm run cli -- login --device --origin "$TRUSTED_ORIGIN" --profile remote
-npm run cli -- login --origin "$TRUSTED_ORIGIN" --no-open --ssh-host "$SSH_HOST" --profile remote
-```
-
-`--device` is a login switch and cannot be combined with `--ssh-host`. It prints a verification URL, public user code, interval and expiry. The human opens `/device`, verifies the matching code, chooses permissions and explicitly approves continued access within those limits. The confidential device code stays with the CLI. Ctrl+C stops local polling. A lost redemption response requires login again. With SSH instead, establish the returned `ssh_forward` command on the browser machine before opening the approval URL. The OAuth callback must reach the initiating CLI loopback listener. Expect the same protected login result and failure rules as browser login.
-
-### Delegated iat {#delegated-iat}
+### Delegated IAT {#delegated-iat}
 
 ```sh
 npm run cli -- iat --profile demo
 ```
 
-An active delegated profile needs explicit registration consent. This command obtains an IAT and returns `iat_file` and `expires_at`. It does not register an application. Exit 3 requires reauthorization, and denied registration needs the human's explicit consent. Do not reuse a consumed or expired IAT.
+The delegated profile needs explicit registration consent. A successful request returns `iat_file` and `expires_at`. If consent is missing, the human must approve a new grant. Never reuse an expired or consumed ticket.
 
 ## Application Management {#application-management}
 
-### request-id {#request-id}
+### Request ID {#request-id}
 
 ```sh
 walletauth request-id
 ```
 
-Allocates a non-secret UUID for one intended registration. Takes no flags and does not contact the issuer or create a client. Expect `request_id`. Keep it for reconciliation. Missing runtime state must be resolved before acting as that identity.
+No flags. Generates a non-secret UUID locally without registering an application. Example result is `{"request_id":"123e4567-e89b-42d3-a456-426614174000","status":"success"}`. Record the actual value with the issuer, wallet and exact metadata. In Bash, capture the value you recorded before a registration.
 
-### create {#create}
+```bash
+read -r -p 'Saved registration UUID: ' REQUEST_ID
+```
+
+### Create {#create}
 
 ```sh
 walletauth create --request-id "$REQUEST_ID" --name Demo --redirect https://example.test/callback
 ```
 
-Requires explicit registration authority, stable UUID, name and one or more exact HTTPS redirects for an OIDC client. Repeat `--redirect` as needed. Use `--secret-file ABSOLUTE_PATH` only with a safe protected destination. The CLI requests an authorized IAT internally. Expect public application metadata and a protected `secret_file` path on first success when a secret is issued. Reconciliation can return `replayed: true` without a secret. On an unclear result retry with the same ID and exact original metadata. A lost secret cannot be redisclosed.
+Requires an approved registration and a stable UUID. Enter a trimmed name of 1–100 characters. For OIDC, repeat `--redirect` for each of 1–10 distinct HTTPS URIs, each up to 2,048 characters. Use non-loopback hosts without embedded credentials, fragments or wildcards. Optional `--secret-file ABSOLUTE_PATH` specifies a private destination.
 
-### walletauth list · List applications {#list-applications}
+The CLI obtains the IAT internally. First success includes `application.clientId`, `requestId` and, when issued, `secret_file`. A retry with the original ID and identical metadata can return `replayed: true` and public metadata. A lost one-time secret requires separate recovery authorization.
+
+### List applications {#list-applications}
 
 ```sh
 walletauth list
 ```
 
-Takes no parameters and requires `clients:read` for the initialized owner. Returns `applications` with authorized metadata. `{"status":"success","applications":[]}` is a successful empty result. On denial, report missing authority and preserve state.
+No flags. Uses `clients:read` on the current owner’s collection. A shortened result looks like this.
 
-### get {#get}
+```json
+{"status":"success","applications":[{"clientId":"example-client-id","name":"Demo"}]}
+```
+
+A successful `applications: []` means the list is empty. A denial means the list could not be read.
+
+### Get {#get}
 
 ```sh
 walletauth get example-client-id
 ```
 
-Supply the exact client ID. Requires owner read permission. Returns `application` with authorized metadata, including name and redirect URIs. If the target is missing or inaccessible, check the exact ID, owner and read permission.
+Supply one client ID and `clients:read` authority. The `application` object includes `clientId`, `name`, `redirectUris`, `createdAt` and `profile`. Verify owner, issuer and ID if the item cannot be read. Do not infer whether a different owner has that ID.
 
-### update {#update}
+### Update {#update}
 
 ```sh
-walletauth update example-client-id --name Demo --redirect https://example.test/new-callback
+walletauth update example-client-id --name "Demo Reports" \
+  --redirect https://example.test/callback --scope clients:read
 ```
 
-Requires the exact owned ID, `clients:update` and a complete replacement name and redirect set. Repeat `--redirect` for multiple entries. For a machine-only client with no redirects, use `--no-redirects` instead. Optional `--scope clients:read` allows read verification after uncertainty when authorized. Expect `outcome: updated` or a verified outcome. On denial or uncertainty, verify the target and observed state before retrying.
+Requires the owned client ID and `clients:update`. Replace the full name and complete redirect set. Repeat `--redirect` to keep multiple callbacks. For an existing machine-only client, use `--no-redirects` in place of all redirect flags. The example includes optional read verification. Omit that scope unless authorized.
 
-### delete {#delete}
+Expect `outcome` of `updated`. If the result is uncertain, check the current registration using separately authorized read access before retrying.
+
+### Delete {#delete}
+
+**Permanent operation.** Confirm the issuer, owner, exact ID and intent to remove the registration and its dependent authorization. Only then use `clients:delete` with the required `--yes` flag.
 
 ```sh
 walletauth delete example-client-id --yes
 ```
 
-Requires ownership, an enabled delete policy, `clients:delete`, exact client ID and `--yes` after explicit human task confirmation. It permanently removes the registration and dependent authorization. Optional `--scope clients:read` lets an authorized caller verify the result. Expect `outcome: deleted` or a verified outcome. On denial or uncertainty neither assume success nor repeat the deletion without checking.
+Success reports `outcome` of `deleted`. Optional `--scope clients:read` permits verification after an uncertain response. On denial or uncertainty, stop and reconcile. A confirmation flag cannot expand the grant.
 
-### Machine registration options {#machine-options}
+### Machine options {#machine-options}
 
-Standalone `create` and `iat`, and repository `create`, accept `--machine --auth-method METHOD`. Methods are `client_secret_basic`, `client_secret_post` and `private_key_jwt`. The last requires `--jwks-file PATH` containing inline public signing keys only. `--self-operation read`, `update` or `delete` is repeatable and restricts the requested self-management scope. Add `--oidc` and complete HTTPS `--redirect` values for a machine that also needs OIDC. Machine-only registrations use no redirects. Delegated machine creation opens a second approval with `/#machine={id}` and selected self-operations. Machine credentials cannot manage other registrations or issue IATs.
-
-### Delegated application commands {#delegated-applications}
+Use these flags with `walletauth create`, `walletauth iat` or repository `npm run cli -- create` for a confidential application. Allocate a distinct UUID for each new registration.
 
 ```sh
-npm run cli -- create --profile demo --request-id "$REQUEST_ID" --name Demo --redirect https://example.test/callback
-npm run cli -- list --profile demo
-npm run cli -- get example-client-id --profile demo
-npm run cli -- update example-client-id --profile demo --name Demo --redirect https://example.test/callback
-npm run cli -- delete example-client-id --profile demo --yes
+walletauth create --request-id "$REQUEST_ID" --name "Demo Worker" \
+  --machine --auth-method client_secret_basic --self-operation read
 ```
 
-The grant needs registration authority for `create`, or target-specific read, update or delete approval for the other operations. `list` has no target argument. `get`, `update` and `delete` take the exact client ID. `create` accepts an optional UUID and generates one if omitted. Supply and retain it to reconcile and use `--secret-file` for an explicit protected credential path. The CLI obtains an authorized IAT internally. The human must approve management of a newly created target in a separate login. Updates supply the full name and redirect set. In an interactive terminal, deletion without `--yes` asks you to type the exact client ID. Noninteractive deletion requires `--yes` following human authorization.
+| Option | Effect |
+| --- | --- |
+| `--machine` | Enable client credentials. A machine-only client needs no redirect URIs. |
+| `--auth-method METHOD` | Defaults to `client_secret_basic`. Other choices are `client_secret_post` and `private_key_jwt`. |
+| `--jwks-file PATH` | Required only for `private_key_jwt`. Use a JSON Web Key Set containing 1–5 public signing keys, up to 6,000 bytes. |
+| `--self-operation ACTION` | Repeat for distinct approved actions from `read`, `update` and `delete`. The agent needs the corresponding scopes in addition to registration. |
+| `--oidc` | Add OIDC sign-in to the machine client and supply the full set of HTTPS redirects. |
 
-Expect JSON application metadata, a protected one-time secret path when issued, an operation outcome or an empty allowed list. Exit codes are `0` success, `1` unexpected or connectivity error, `2` input or operation error, `3` authorization required, `4` revocation incomplete, `5` rate-limited, and `6` absent or unauthorized target. For expired grants, ask the human to reauthorize. For rate limits, wait for the prescribed interval. For uncertain registration, retry only with the original request ID and metadata. Never infer permission from a browser session, public ID or URL.
+A delegated machine request requires a second approval at the generated `/#machine={id}` link. Wait for the owner’s decision. Machine credentials can act only on that registration and cannot list other applications or issue IATs.
+
+### Delegated commands {#delegated-applications}
+
+Each row assumes a valid delegated profile. Use only the row authorized for your task.
+
+| Operation | Repository example | Required approval and result |
+| --- | --- | --- |
+| List | `npm run cli -- list --profile demo` | Returns only readable targets, possibly an empty list. |
+| Read | `npm run cli -- get example-client-id --profile demo` | Read on this ID returns public application metadata. |
+| Register | `npm run cli -- create --profile demo --request-id "$REQUEST_ID" --name Demo --redirect https://example.test/callback` | Registration consent. Returns the client ID and any protected secret path. Obtain a new grant to manage the new client. |
+| Update | `npm run cli -- update example-client-id --profile demo --name "Demo Reports" --redirect https://example.test/callback` | Update on this ID. Supply the full name and redirect set. Returns the update outcome. |
+| Delete | `npm run cli -- delete example-client-id --profile demo --yes` | Delete on this ID and explicit confirmation. Returns the deletion outcome. |
+
+Delegated creation generates a UUID if omitted. Retain the reported `registration_request_id` before retrying. Use `--secret-file` for an approved private destination. Interactive deletion without `--yes` prompts for the exact client ID. Noninteractive deletion requires the flag and explicit approval. Agent-only `--scope` and `--no-redirects` do not apply to delegated commands.
+
+## Recovery and exit codes {#recovery-and-exit-codes}
+
+The installed CLI exits 0 on success. Wrapper and setup errors typically exit 2. For agent operations, check the nonzero code and structured status together. A `terminal` error requires attention to the cause, a `recoverable` error can be retried after the issue clears, and an `indeterminate` write needs reconciliation before another attempt.
+
+| Delegated exit | Meaning | Recovery |
+| --- | --- | --- |
+| 0 | Success | Use the confirmed result. |
+| 1 | Unexpected or network failure | Check connectivity and reconcile any write. |
+| 2 | Input or operation rejected | Correct the parameters or resolve the reported restriction. |
+| 3 | Authorization required, expired or refused | Ask the owner before initiating another login. |
+| 4 | Revocation incomplete | Retain private state and retry revocation or use the owner’s browser. |
+| 5 | Rate limited | Wait for the directed interval. |
+| 6 | Missing or unauthorized target | Recheck issuer, ID, owner and approved permissions. |
+
+During recovery, preserve the original registration UUID and metadata. If a one-time secret was lost, report that separately. A public replay cannot reveal it. Never delete or replace an application automatically.
+
+[Home](/) · [Get Started](/get-started/) · [Skills](/skills/) · [API](/api/) · [Published CLI reference](https://walletauth.dev/cli/)

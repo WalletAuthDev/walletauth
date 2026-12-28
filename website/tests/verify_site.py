@@ -59,12 +59,14 @@ class WebsiteTests(unittest.TestCase):
             for method in methods.split(", ") for path in re.findall(r"`(/api/[^`]+)`", paths)
         }
         reference = (WEBSITE.parent / "knowledge/public/api.md").read_text()
-        observed = re.findall(r"(?m)^### (GET|POST|PATCH|DELETE) (/api/\S+) \{#[a-z0-9-]+\}$", reference)
+        operations = re.findall(r"(?ms)^### (GET|POST|PATCH|DELETE) (/api/\S+) \{#[a-z0-9-]+\}\n+(.*?)(?=^#{2,3} |\Z)", reference)
+        observed = [(method, path) for method, path, _ in operations]
         self.assertEqual(len(expected), 46)
         self.assertEqual(len(observed), len(expected))
         self.assertEqual(set(observed), expected)
-        for method, path in observed:
-            self.assertIn(f"`{method} {path}`. ", reference)
+        for method, path, instructions in operations:
+            with self.subTest(method=method, path=path):
+                self.assertRegex(instructions, r"`(?:200|201|302)(?:`| )")
 
     def test_production_check_verifies_extensionless_skill_license(self):
         class Response(BytesIO):
@@ -166,7 +168,7 @@ class WebsiteTests(unittest.TestCase):
             shared = sources["references/workflow.md"].decode().split("\n\n")[1]
             self.assertEqual(guide.count(shared), 1)
             self.assertIn("/skills/index.md", (site / "llms.txt").read_text())
-            self.assertIn("List applications and inspect one", (site / "llms-full.txt").read_text())
+            self.assertIn("With `clients:read`, the Skill uses `walletauth list`", (site / "llms-full.txt").read_text())
             self.assertFalse((site / "openapi.json").exists())
             modified = site / SKILL / "0.1.4/SKILL.md"
             modified.write_bytes(b"modified")

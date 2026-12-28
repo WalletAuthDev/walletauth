@@ -15,14 +15,15 @@
       "intent": "persistent agent identity",
       "path": "/#identity",
       "openingTerms": [
-        "persistent ethereum wallet"
+        "protected local storage",
+        "reuse that identity"
       ]
     },
     {
       "intent": "autonomous authentication",
       "path": "/skills/#sign-in",
       "openingTerms": [
-        "existing test identity",
+        "existing walletauth test identity",
         "confirm the issuer"
       ]
     },
@@ -30,8 +31,8 @@
       "intent": "oauth registration",
       "path": "/skills/#register-application",
       "openingTerms": [
-        "authorize the exact registration",
-        "initial access token"
+        "explicit registration authority",
+        "protected file"
       ]
     },
     {
@@ -39,7 +40,7 @@
       "path": "/skills/#list-applications",
       "openingTerms": [
         "clients:read",
-        "empty result"
+        "empty successful list"
       ]
     },
     {
@@ -55,15 +56,15 @@
       "path": "/api/#get-api-applications",
       "openingTerms": [
         "clients:read",
-        "machine credentials cannot list"
+        "machines cannot list"
       ]
     },
     {
       "intent": "agent versus machine credentials",
-      "path": "/api/#security",
+      "path": "/api/#application-management",
       "openingTerms": [
-        "approved self-operations",
-        "owner/agent scopes"
+        "operation permission",
+        "machine must target its own client id"
       ]
     }
   ],
