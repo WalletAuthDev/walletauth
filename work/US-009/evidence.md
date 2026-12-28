@@ -52,3 +52,14 @@ The full local suite exercised system Chromium. Live Railway service verificatio
 WalletAuthDev approved `33660156bc81c3a98a70cd37d4a45aece1b51089` for the upstream PR and CI. Harness and product verification and PR path scope both passed. WalletAuthDev merged PR #43 on 2026-12-28 at 02:32:18 UTC as `5b7c4e33885f188e6f4d58e6fad1b10d342933a9`. [PR #43](https://github.com/WalletAuthDev/walletauth/pull/43) · [Required CI](https://github.com/WalletAuthDev/walletauth/actions/runs/52209519925)
 
 The merge-triggered website build and transfer succeeded. Pages deployed destination `9a4ea9bedb3eb3fe0614144bb94eeafca430bf2c` and reported successful verification of canonical public resources. [Upstream publication](https://github.com/WalletAuthDev/walletauth/actions/runs/52210213506) · [Pages deployment](https://github.com/WalletAuthDev/walletauthdev.github.io/actions/runs/52210329041)
+
+## Five-page copy refresh
+
+WalletAuthDev supplied replacement Markdown for Home, Get Started, Skills, CLI, and API. The follow-up starts from merge `5b7c4e3` and carries the accepted story record `7ffbabb`. The tested implementation is `ddd682c528f7d88a51345c1ac3c0810e83d0060f`.
+
+The five articles use the supplied titles, examples and guidance. Cross-file Markdown links now address the five site routes and their section anchors. The release version, hashes and download URLs come from the verified build input. The Home layout places the primary action and availability note ahead of the secondary introduction so they fit above the fold at narrow widths.
+
+- `bash website/scripts/verify.sh` passed all three resolver fixtures and five website tests when run alone. Browser checks covered 320, 390 and 1440 pixels, no-script navigation, local search, code copying and Markdown parity. The audit returned SEO 100 and performance 95–98 across the five pages. The preceding run observed transient Lighthouse performance below 90 under concurrent local verification.
+- The retained-release build and current Pages manifest had different digests for every one of the five HTML and Markdown pairs. The release metadata and all six downloadable Skill files matched. The API inventory test covered all 46 method and path pairs.
+- Two full `bash scripts/verify.sh` attempts reached the existing application test suite. The first passed all 384 product tests and 90 of 91 application browser tests. The isolated MetaMask retry reproduced the failure: its SDK install modal intercepted the application’s Cancel button. The second attempt passed 383 of 384 product tests and stopped on a database-reset test that exceeded its 5-second limit. It timed out again in isolation. The copy-refresh diff does not touch the application, its dependencies or either test.
+- The complete scope, harness metadata and whitespace checks passed. Hosted CI and production publication for the copy refresh await review.
