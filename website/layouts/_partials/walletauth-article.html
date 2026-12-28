@@ -1,0 +1,8 @@
+<main id="content" class="walletauth-document {{ if .IsHome }}walletauth-home{{ end }}">
+  <article class="content">
+    <h1>{{ .Title }}</h1>
+    {{ partial "custom/content-begin.html" . }}
+    {{ .Content }}
+    {{ partial "custom/content-end.html" . }}
+  </article>
+</main>

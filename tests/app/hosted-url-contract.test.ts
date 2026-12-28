@@ -64,13 +64,13 @@ beforeAll(async () => {
     '-addext', 'subjectAltName=' + [...trust].map(host => 'DNS:' + host).join(','),
     '-keyout', keyPath, '-out', certPath], { stdio: 'ignore' });
   certificate = await readFile(certPath);
-  const guidance = await readFile('knowledge/public/reference/urls.md', 'utf8');
+  const guidance = await readFile('knowledge/public/api.md', 'utf8');
   tlsPort = await listen(createServer({ key: await readFile(keyPath), cert: certificate }, toNodeHandler(async request => {
     const url = new URL(request.url);
     trace.push({ origin: url.origin, method: request.method, path: url.pathname,
       carriesCredentials: request.headers.has('authorization') || request.headers.has('cookie') ||
         request.body !== null || url.search !== '' });
-    if (url.origin === website && url.pathname === '/reference/urls/index.md' && request.method === 'GET') {
+    if (url.origin === website && url.pathname === '/api/index.md' && request.method === 'GET') {
       return new Response(guidance, { headers: { 'content-type': 'text/markdown' } });
     }
     return services.get(url.origin)?.handle(request) ?? new Response(null, { status: 404 });
@@ -162,7 +162,7 @@ async function approveBrowserLogin(browser: ManagementBrowser, url: URL, permiss
 }
 
 it('binds delegated browser and device listing to the identity service and keeps the website uncredentialed', async () => {
-  const guide = await send(new Request(website + '/reference/urls/index.md'));
+  const guide = await send(new Request(website + '/api/index.md'));
   expect(guide.ok).toBe(true);
   const source = await guide.text();
   for (const address of [website, hosted, issuer, hosted + applications]) expect(source).toContain(address);
@@ -220,7 +220,7 @@ it('binds delegated browser and device listing to the identity service and keeps
     await expect(stat(join(deniedDirectory, 'default.json'))).rejects.toMatchObject({ code: 'ENOENT' });
   } finally { denied.stop(); }
   expect(trace.filter(entry => entry.origin === website)).toEqual([
-    { origin: website, path: '/reference/urls/index.md', method: 'GET', carriesCredentials: false },
+    { origin: website, path: '/api/index.md', method: 'GET', carriesCredentials: false },
   ]);
   expect(trace.every(entry => entry.origin === website || entry.origin === hosted)).toBe(true);
 }, 45_000);

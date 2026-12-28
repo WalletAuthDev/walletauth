@@ -4,7 +4,7 @@ import { launch } from 'chrome-launcher';
 const [origin, chromePath] = process.argv.slice(2);
 const chrome = await launch({ chromePath, chromeFlags: ['--headless', '--no-sandbox', '--disable-dev-shm-usage'] });
 try {
-  for (const path of ['/', '/tasks/manage/', '/reference/skill/']) {
+  for (const path of ['/', '/get-started/', '/skills/', '/cli/', '/api/']) {
     const result = await lighthouse(origin + path, {
       port: chrome.port, logLevel: 'error', onlyCategories: ['seo', 'performance'],
     });

@@ -10,6 +10,7 @@ import { promisify } from 'node:util';
 import { toNodeHandler } from 'better-auth/node';
 import { build } from 'esbuild';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { AGENT_RESOURCE } from '../../backend/oidc/agent';
 import { createTestWalletGate } from './database-fixture';
 
 const execute = promisify(execFile);
@@ -51,7 +52,8 @@ async function cli(state: string, ...args: string[]) {
 }
 
 async function withGate(enabled: boolean,
-  test: (origin: string, setResponse: (intercept: (request: Request, response: Response) => Promise<Response>) => void) => Promise<void>) {
+  test: (origin: string, setResponse: (intercept: (request: Request, response: Response) => Promise<Response>) => void,
+    db: WalletGate['db']) => Promise<void>) {
   let gate: WalletGate | undefined;
   let intercept: ((request: Request, response: Response) => Promise<Response>) | undefined;
   const server: Server = createServer(toNodeHandler(async request => {
@@ -71,12 +73,51 @@ async function withGate(enabled: boolean,
       origin, databasePath: ':memory:', secret: 'test-fixture-walletgate-bundle-0123456789012345',
       ...(enabled ? { agent: { allowDelete: false } } : {}),
     });
-    await test(origin, value => { intercept = value; });
+    await test(origin, value => { intercept = value; }, gate.db);
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()));
     gate?.close();
   }
 }
+
+it('runs the first-use read task with an existing app, an empty result and denied read scope', async () => {
+  await withGate(true, async (origin, observe, db) => {
+    const owner = join(root, 'first-use-owner');
+    const empty = join(root, 'first-use-empty');
+    const initialized = await cli(owner, 'init', '--origin', origin);
+    expect(initialized.status).toBe(0);
+    expect((await cli(empty, 'init', '--origin', origin)).status).toBe(0);
+    const { result: { request_id } } = await cli(owner, 'request-id');
+    const args = ['create', '--request-id', request_id, '--name', 'Onboarding fixture', '--redirect', 'https://app.example/callback'];
+    const registered = await cli(owner, ...args);
+    expect(registered.status).toBe(0);
+    const existing = await cli(owner, ...args);
+    expect(existing.result).toMatchObject({ replayed: true, application: { clientId: registered.result.application.clientId } });
+    expect(existing.result).not.toHaveProperty('secret_file');
+    const applications = () => db.prepare('SELECT clientId,name,redirectUris FROM oauthClient ORDER BY clientId').all();
+    const before = applications();
+    const methods: string[] = [];
+    observe(async (request, response) => {
+      if (new URL(request.url).pathname.startsWith('/api/applications')) methods.push(request.method);
+      return response;
+    });
+    expect((await cli(owner, 'logout')).status).toBe(0);
+    expect(await cli(owner, 'identity')).toMatchObject({ status: 0, result: { agent_id: initialized.result.agent_id } });
+    expect(await cli(owner, 'login')).toMatchObject({ status: 0, result: { agent_id: initialized.result.agent_id } });
+    const listed = await cli(owner, 'list');
+    expect(listed.status).toBe(0);
+    expect(listed.result.applications).toHaveLength(1);
+    expect(listed.result.applications[0]).toMatchObject({ clientId: registered.result.application.clientId, name: 'Onboarding fixture' });
+    expect(await cli(empty, 'list')).toMatchObject({ status: 0, result: { applications: [] } });
+    db.prepare('UPDATE oauthResource SET allowedScopes = ? WHERE identifier = ?').run('["clients:register"]', AGENT_RESOURCE);
+    const denied = await cli(owner, 'list');
+    expect(denied.status).not.toBe(0);
+    expect(denied.result).not.toHaveProperty('applications');
+    expect(methods.every(method => method === 'GET')).toBe(true);
+    expect(applications()).toEqual(before);
+    expect(await cli(owner, 'identity')).toMatchObject({ status: 0, result: { agent_id: initialized.result.agent_id } });
+  });
+}, 30_000);
 
 it('runs the bundled commands on the actual WalletGate public API and reuses the existing runtime', async () => {
   await withGate(true, async (origin, setResponse) => {

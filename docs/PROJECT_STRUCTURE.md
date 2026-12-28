@@ -271,3 +271,7 @@ The independent `CoinsAgent/agent-auth` repository owns the npm package, install
 ## US-006-07 shared public knowledge
 
 `knowledge/public/` owns source Markdown for the capability, task and reference collections. Hugo mounts it below `content/` alongside `website/content/`, which owns the public overview and onboarding. The canonical Skill workflow Markdown supplies the shared issuer qualification. The website uses the paragraph from the verified release when recommending a release. `website/sources/` pins public inputs and `website/scripts/` verifies built resources and immutable mirrors. [Proposed paths](../work/US-006-07/scope.json)
+
+## US-009 five-page public knowledge
+
+Home and Get Started live in `website/content/`. Skills, CLI and API are the three articles mounted from `knowledge/public/`. `website/sources/install-skill.md` supplies the shared installer guidance, and `website/sources/retired-urls.json` records replacement anchors for links that now return 404 on Pages. The builder interpolates verified release metadata before rendering HTML and Markdown. Skill mirror files remain separate distribution resources.

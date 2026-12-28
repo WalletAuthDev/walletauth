@@ -39,34 +39,29 @@ target = "content"
 type = "docs"
 
 [[menu.main]]
-name = "Overview"
+name = "Home"
 url = "/"
 weight = 10
 
 [[menu.main]]
 name = "Get Started"
-pageRef = "/get-started"
+url = "/get-started/"
 weight = 20
 
 [[menu.main]]
-name = "Capabilities"
-pageRef = "/capabilities"
+name = "Skills"
+url = "/skills/"
 weight = 30
 
 [[menu.main]]
-name = "Tasks"
-pageRef = "/tasks"
+name = "CLI"
+url = "/cli/"
 weight = 40
 
 [[menu.main]]
-name = "Reference"
-pageRef = "/reference"
+name = "API"
+url = "/api/"
 weight = 50
-
-[[menu.main]]
-name = "Search"
-weight = 60
-params = { type = "search" }
 
 [params]
 description = "Ethereum wallet identity, authentication and authorized OAuth application management."

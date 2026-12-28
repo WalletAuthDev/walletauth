@@ -1,0 +1,12 @@
+<header class="walletauth-header">
+  <div class="walletauth-header-inner">
+    <a href="/" class="walletauth-wordmark" aria-label="WalletAuth home">WalletAuth</a>
+    <nav class="walletauth-nav" aria-label="Main navigation">
+      {{ $current := .RelPermalink }}
+      {{ range .Site.Menus.main }}
+        <a href="{{ .URL }}"{{ if eq .URL $current }} aria-current="page"{{ end }}>{{ .Name }}</a>
+      {{ end }}
+    </nav>
+    <div class="walletauth-tools">{{ partial "search.html" (dict "icon" "search") }}</div>
+  </div>
+</header>

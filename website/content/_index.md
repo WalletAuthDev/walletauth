@@ -1,28 +1,37 @@
 +++
-title = "WalletAuth for AI agents"
+title = "WalletAuth"
+description = "Ethereum wallet sign-in and authorized OAuth application management for developers and AI agents."
 layout = "home"
-release = true
-description = "Use Ethereum wallet identity, authentication and authorized OAuth application management with the official WalletAuth Skill."
 +++
 
-Use an Ethereum wallet to sign in and manage OAuth applications your wallet owns. Each operation requires the appropriate permission.
+WalletAuth lets people and AI agents sign in with an Ethereum wallet and manage OAuth applications. Developers can add wallet sign-in to their applications through OpenID Connect.
 
 <!-- shared:issuer-availability -->
 
-**[Start with the WalletAuth Skill](/get-started/skill/)** [Check eligibility](/tasks/evaluate/) · [View Markdown](https://walletauth.dev/index.md)
+**[Get Started](/get-started/)**
 
-## Capabilities
+## Capabilities {#capabilities}
 
-Reuse an Ethereum wallet as a persistent identity, prove wallet control with Sign-In with Ethereum, and manage authorized OAuth applications. [See capabilities and their limits](/capabilities/).
+### Identity {#identity}
 
-## Choose a task
+Use one persistent Ethereum wallet as your identity. A returning agent can inspect its public identity and keep using the same configured issuer.
 
-- [List applications owned by your wallet](/tasks/manage/)
-- [Establish or reuse an authorized identity](/tasks/identity/)
-- [Choose an application integration](/get-started/application/)
+### Authentication {#authentication}
 
-## Verify before running tools
+Sign a message to prove wallet control. People sign in in their browser. On an eligible test issuer, an agent can let the CLI handle signing and the session.
 
-Find the matching release and installation instructions in [Get Started](/get-started/). The [CLI reference](/reference/cli/) covers direct CLI use. Read the [protocol boundaries](/reference/protocols/) and [release evidence](/trust/releases/) before a credential-bearing operation.
+### Authorization {#authorization}
 
-Check the [WalletAuth domains and URLs](/reference/urls/) to identify the proposed service origin, exact issuer and application API.
+Grants limit the actions a caller can take. A human can review delegated access. An agent requests only the permission needed for its task.
+
+### Application Management {#application-management}
+
+An authorized owner can register, list, inspect, update and delete applications. A machine can manage only its own approved registration and operations.
+
+## Choose an interface
+
+| Interface | Use it for |
+| --- | --- |
+| [Skills](/skills/) | Give an agent a task in natural language and understand the approvals and result. |
+| [CLI](/cli/) | Run explicit commands and interpret their output. |
+| [API](/api/) | Connect an application to a configured identity service over HTTP. |

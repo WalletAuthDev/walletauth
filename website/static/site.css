@@ -15,3 +15,28 @@ pre { max-width: 100%; overflow-x: auto; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; } }
 
 .walletauth-home #walletauth-knowledge > p:nth-of-type(3) > a { display: inline-block; white-space: nowrap; }
+
+.walletauth-header { border-bottom: 1px solid #d7e1de; }
+.dark .walletauth-header { border-color: #33443f; }
+.walletauth-header-inner { display: flex; align-items: center; gap: 1.25rem; max-width: 76rem; margin: auto; padding: .75rem 1.25rem; }
+.walletauth-wordmark { color: inherit; font-size: 1.2rem; font-weight: 750; letter-spacing: -.04em; }
+.walletauth-nav { display: flex; align-items: center; gap: .2rem; margin-inline: auto; }
+.walletauth-nav a { display: inline-flex; align-items: center; padding: .55rem .8rem; min-height: 2.75rem; border-radius: .5rem; font-size: .92rem; font-weight: 600; white-space: nowrap; }
+.walletauth-nav a:hover, .walletauth-nav [aria-current=page] { background: #e8f5f0; color: #15584c; }
+.dark .walletauth-nav a:hover, .dark .walletauth-nav [aria-current=page] { background: #17372f; color: #c8f0e4; }
+.walletauth-tools { flex: 0 0 auto; }
+.walletauth-document { min-width: 0; max-width: 64rem; margin-inline: auto; padding: clamp(1.65rem, 5vw, 3.75rem) clamp(1rem, 4vw, 3rem); }
+.walletauth-document h1 { font-size: clamp(2.1rem, 6vw, 3.55rem); line-height: 1.1; font-weight: 760; letter-spacing: -.045em; }
+.walletauth-document h2, .walletauth-document h3 { overflow-wrap: anywhere; }
+#walletauth-knowledge { overflow-wrap: anywhere; }
+#walletauth-knowledge table { max-width: 100%; }
+#walletauth-knowledge td { min-width: 6ch; }
+#walletauth-knowledge pre { overflow-wrap: normal; }
+.walletauth-home #walletauth-knowledge > p:first-child { margin-top: 1.15rem; }
+.walletauth-home #walletauth-knowledge > p:nth-of-type(2) { max-width: 56ch; }
+@media (max-width: 600px) {
+  .walletauth-header-inner { flex-wrap: wrap; justify-content: space-between; gap: .25rem; padding: .45rem .8rem .35rem; }
+  .walletauth-nav { order: 3; flex: 0 0 100%; justify-content: space-between; }
+  .walletauth-nav a { padding-inline: .34rem; font-size: .84rem; }
+  .walletauth-home { padding-top: 2rem; }
+}
