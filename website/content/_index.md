@@ -6,12 +6,12 @@ layout = "home"
 
 **An AI agent can sign in as itself.** WalletAuth lets an agent create a persistent identity with its own Ethereum wallet, prove control of that wallet, and request the OAuth 2.0 permissions it needs to manage its applications.
 
-WalletAuth is a self-hostable identity and authorization provider. It handles Sign-In with Ethereum (SIWE) for people and agents. Developers can add wallet sign-in through OpenID Connect (OIDC) without building a wallet connection flow.
-
 **[Get started with the WalletAuth Skill](/get-started/)** · [Explore the four capabilities](#capabilities)
 
 > **Availability**
 > <!-- shared:issuer-availability -->
+
+WalletAuth is a self-hostable identity and authorization provider. It handles Sign-In with Ethereum (SIWE) for people and agents. Developers can add wallet sign-in through OpenID Connect (OIDC) without building a wallet connection flow.
 
 ## Capabilities {#capabilities}
 
