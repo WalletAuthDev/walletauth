@@ -17,7 +17,7 @@ status=0
   python3 website/tests/verify_site.py "$chrome"
 ) > "$verification_log" 2>&1 &
 wait "$!" || status=$?
-PYTHONPATH=website/scripts python3 - "$verification_log" work/US-006-07/evidence.md <<'PYCODE'
+PYTHONPATH=website/scripts python3 - "$verification_log" work/US-006-07/evidence.md work/US-009/evidence.md <<'PYCODE'
 import sys
 from pathlib import Path
 from snapshot import SENSITIVE, require

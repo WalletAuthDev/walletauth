@@ -6,6 +6,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 import json
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -20,6 +21,19 @@ from theme import stage_theme
 
 WEBSITE = Path(__file__).resolve().parents[1]
 POLICY = WEBSITE / "sources/policy.json"
+PAGES = {"index.html", "get-started/index.html", "skills/index.html", "cli/index.html", "api/index.html"}
+CAPABILITIES = ["identity", "authentication", "authorization", "application-management"]
+CLI_OPTIONS = {
+    "help": "", "--help": "", "version": "", "--version": "",
+    "doctor": "--origin --skill-version",
+    "setup": "--agent --scope --global --install-cli --tarball --sha256",
+    "init": "--origin", "identity": "", "login": "", "logout": "", "request-id": "",
+    "token": "--scope",
+    "iat": "--request-id --name --redirect --machine --oidc --auth-method --self-operation --jwks-file",
+    "create": "--request-id --name --redirect --secret-file --machine --oidc --auth-method --self-operation --jwks-file",
+    "list": "", "get": "", "update": "--name --redirect --no-redirects --scope", "delete": "--yes --scope",
+}
+CLI_SWITCHES = {"--global", "--install-cli", "--machine", "--oidc", "--no-redirects", "--yes"}
 
 
 class Page(HTMLParser):
@@ -33,6 +47,8 @@ class Page(HTMLParser):
         self.in_title = False
         self.knowledge_depth = 0
         self.in_heading = False
+        self.headings = []
+        self.ids = []
         self.article = []
         self.in_schema = False
         self.schema = ""
@@ -51,6 +67,12 @@ class Page(HTMLParser):
                 self.links.add(src)
         if tag == "h1":
             self.in_heading = True
+        if fields.get("id"):
+            self.ids.append(fields["id"])
+        if tag in {"h2", "h3", "h4", "h5", "h6"}:
+            anchor = fields.get("data-hextra-search-id") or fields.get("id")
+            if anchor:
+                self.headings.append(anchor)
         if tag == "div" and (self.knowledge_depth or fields.get("id") == "walletauth-knowledge"):
             self.knowledge_depth += 1
         if tag == "title":
@@ -94,12 +116,12 @@ def tokens(text):
     return re.findall(r"\b[\w]+(?:['-][\w]+)*", text.lower().replace("’", "'"))
 
 
-def internal(href, files):
+def internal(href, files, current=None):
     url = urlsplit(href)
     if url.netloc and f"{url.scheme}://{url.netloc}" != ORIGIN:
         return None
     if not url.path:
-        return None
+        return current if url.fragment else None
     require(url.path.startswith("/"), f"Expected absolute internal path: {href}")
     target = url.path.lstrip("/")
     if target not in files:
@@ -110,17 +132,42 @@ def internal(href, files):
 
 
 def validate_command(command, help_text):
-    if command == "walletauth list":
-        require(" | list | " in help_text, "Application listing is absent from the CLI contract")
-        return
-    doctor = re.fullmatch(r"walletauth doctor --skill-version (\S+)", command)
-    require(doctor and VERSION.fullmatch(doctor[1])
-            and "walletauth doctor [--origin ORIGIN] [--skill-version VERSION]" in help_text,
-            f"Unverified CLI example: {command}")
+    prefix, operation, *arguments = shlex.split(command)
+    error = f"Unverified CLI example: {command}"
+    require(prefix == "walletauth" and operation in CLI_OPTIONS, error)
+    require(operation in {"help", "--help", "version", "--version"} or re.search(rf"\b{operation}\b", help_text), error)
+    if operation == "setup" and arguments[:1] == ["skills"]:
+        arguments.pop(0)
+    if operation in {"get", "update", "delete"}:
+        require(arguments and not arguments[0].startswith("--"), error)
+        arguments.pop(0)
+    options = CLI_OPTIONS[operation].split()
+    while arguments:
+        flag = arguments.pop(0)
+        require(flag in options, error)
+        if flag not in CLI_SWITCHES:
+            require(arguments and not arguments[0].startswith("--"), error)
+            value = arguments.pop(0)
+            if flag == "--skill-version":
+                require(VERSION.fullmatch(value), error)
+
+
+def prepare_content(text, issuer, release, skill_install):
+    text = text.replace("<!-- shared:issuer-availability -->", issuer)
+    text = text.replace("<!-- shared:skill-install -->", skill_install.strip())
+    verified = release["status"] == "verified"
+    text = re.sub(r"<!-- verified:start -->\n(.*?)<!-- verified:end -->", r"\1" if verified else "", text, flags=re.S)
+    text = text.replace("<!-- release:unavailable -->", "" if verified else release["message"])
+    for marker, field in {"VERSION": "version", "SHA256": "sha256", "GITHUB": "github", "NPM": "npm", "TARBALL": "tarball"}.items():
+        text = text.replace(f"@RELEASE_{marker}@", release[field] if verified else "matching release")
+    return text
 
 def validate(site):
     files = inventory(site)
-    pages = {}
+    pages, headings, links = {}, {}, {}
+    require({path for path in files if path.endswith(".html")} == PAGES, "Expected exactly five canonical HTML pages")
+    require({path for path in files if path.endswith("index.md")} == {path.replace(".html", ".md") for path in PAGES},
+            "Expected exactly five equivalent Markdown pages")
     titles = set()
     help_text = subprocess.check_output(["node", WEBSITE.parent / "distribution/cli/src/walletauth.mjs", "--help"], text=True)
     for html_path in sorted(path for path in files if path.endswith(".html")):
@@ -137,20 +184,45 @@ def validate(site):
         markdown = (site / md_path).read_text()
         for command in re.findall(r"^walletauth [^\r\n]+$", markdown, flags=re.M):
             validate_command(command, help_text)
-        for href in re.findall(r"\[[^\]\n]+\]\(([^)\s]+)\)", markdown):
-            internal(href, files)
+        md_links = re.findall(r"\[[^\]\n]+\]\(([^)\s]+)\)", markdown)
         preferred = f"[Preferred HTML]({canonical})"
         require(preferred in markdown, f"Markdown canonical missing: {md_path}")
         body = re.sub(r"^\s*(?:[-*]|\d+\.) +", "", markdown.replace(preferred, ""), flags=re.M)
         content = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", body)
         content = re.sub(r"^```[a-zA-Z0-9_-]+[ \t]*$", "```", content, flags=re.M)
+        content = re.sub(r"(?m)(^#{2,6} .+?) \{#[a-z0-9-]+\}$", r"\1", content)
         require(tokens(content) == tokens(" ".join(page.article)), f"Semantic content differs: {html_path}")
-        pages[canonical] = {internal(href, files) for href in page.links}
+        require(len(page.headings) == len(set(page.headings))
+                and all(page.ids.count(anchor) == 1 for anchor in page.headings), f"Invalid heading ID: {html_path}")
+        if html_path != "get-started/index.html":
+            require([id for id in page.headings if id in CAPABILITIES] == CAPABILITIES, f"Unexpected capability order: {html_path}")
+        headings[canonical] = set(page.headings)
+        links[canonical] = page.links | set(md_links)
+        pages[canonical] = {internal(href, files, canonical) for href in page.links}
         if canonical == ORIGIN + "/":
             schema = json.loads(page.schema)
             require(schema.get("@context") == "https://schema.org" and schema.get("@type") == "WebSite"
                     and schema.get("url") == canonical and schema.get("name") == "WalletAuth",
                     "Missing or inconsistent homepage structured data")
+    for canonical, hrefs in links.items():
+        for href in hrefs:
+            target = internal(href, files, canonical)
+            fragment = urlsplit(href).fragment
+            if target and fragment:
+                target = target.removesuffix("index.md")
+                require(fragment in headings.get(target, set()) or fragment == "content", f"Missing anchor: {canonical} → {href}")
+    retirements = json.loads((WEBSITE / "sources/retired-urls.json").read_text())
+    require(retirements["policy"] == "404" and len(retirements["routes"]) == 34, "Invalid retired route inventory")
+    for retired, destination in retirements["routes"].items():
+        require(all(retired.lstrip("/") + "index." + suffix not in files for suffix in ("html", "md")), f"Retired route is published: {retired}")
+        target = internal(destination, files)
+        fragment = urlsplit(destination).fragment
+        require(target in pages and (not fragment or fragment in headings[target]), f"Invalid retirement destination: {destination}")
+    expected_search = set(PAGES) - {"index.html"}
+    search_data = [path for path in files if re.search(r"search-data.*\.json$", path)]
+    require(len(search_data) == 1, "Expected one local search index")
+    search_routes = set(json.loads((site / search_data[0]).read_text()))
+    require(search_routes == {"/" + path.removesuffix("index.html") for path in expected_search}, "Unexpected search routes")
     reachable = {ORIGIN + "/": 0}
     queue = deque(reachable)
     while queue:
@@ -176,9 +248,14 @@ def validate(site):
         path = entry["path"]
         require(path not in preferred_paths, "Near-duplicate search destinations")
         preferred_paths.add(path)
-        require(internal(path, files) in pages, f"Missing preferred answer: {path}")
-        answer = (site / path.lstrip("/") / "index.md").read_text().splitlines()[:19]
-        opening = " ".join(answer).lower()
+        target = internal(path, files)
+        fragment = urlsplit(path).fragment
+        require(target in pages and fragment in headings[target], f"Missing preferred answer: {path}")
+        answer = (site / urlsplit(path).path.lstrip("/") / "index.md").read_text()
+        section = re.search(rf"(?m)^(#{{2,6}}) .+ \{{#{re.escape(fragment)}\}}$", answer)
+        remaining = answer[section.end():]
+        next_heading = re.search(rf"(?m)^#{{2,{len(section[1])}}} ", remaining)
+        opening = (remaining[:next_heading.start()] if next_heading else remaining).lower()
         require(all(term in opening for term in entry["openingTerms"]), f"Missing answer qualification: {path}")
     limits = json.loads(POLICY.read_text())
     for filename, budget in [("index.md", limits["homepageTokenBudget"]), ("llms.txt", limits["llmsTokenBudget"])]:
@@ -219,7 +296,7 @@ def build(output, release_path, revision, retained=None):
                  "# Issuer eligibility\n\nAutonomous use is unavailable until a compatible release is verified. Review your local or test issuer's configuration.")
     paragraphs = reference.strip().split("\n\n")
     require(len(paragraphs) >= 2 and paragraphs[0].startswith("# "), "Missing shared issuer statement")
-    marker = "<!-- shared:issuer-availability -->"
+    skill_install = (WEBSITE / "sources/install-skill.md").read_text()
     with tempfile.TemporaryDirectory(prefix="walletauth-hugo-") as directory:
         clean = Path(directory)
         for name in ["content", "layouts", "static"]:
@@ -228,14 +305,10 @@ def build(output, release_path, revision, retained=None):
         shutil.copy2(WEBSITE / "hugo.toml", clean)
         for content in [clean / "content", clean / "knowledge/public"]:
             for page in content.rglob("*.md"):
-                text = page.read_text().replace(marker, paragraphs[1])
-                heading, frontmatter, body = text.split("+++", 2)
+                text = prepare_content(page.read_text(), paragraphs[1], release, skill_install)
+                heading, frontmatter, _body = text.split("+++", 2)
                 data = tomllib.loads(frontmatter)
                 require(not heading and data["title"] and data["description"], f"Missing page metadata: {page.name}")
-                if page.parent.name == "tasks" and page.name != "_index.md":
-                    for label in ["Objective", "Availability", "Prerequisites", "Procedure", "Expected outcome",
-                                  "Authorization boundary", "Verify or recover", "Evidence"]:
-                        require(f"## {label}\n" in body, f"Missing {label} in {page.name}")
                 page.write_text(text)
         stage_theme(clean, policy["hextra"], WEBSITE / "node_modules/flexsearch/dist/flexsearch.bundle.min.js")
         (clean / "data").mkdir()
@@ -259,7 +332,8 @@ def build(output, release_path, revision, retained=None):
     website_inputs.update({p.relative_to(WEBSITE.parent).as_posix(): digest(p.read_bytes())
                            for p in sorted(knowledge.rglob("*.md"))})
     for name in ["package-lock.json", "scripts/site.py", "scripts/theme.py", "scripts/snapshot.py",
-                 "scripts/production.py", "scripts/skill_mirror.py"]:
+                 "scripts/production.py", "scripts/skill_mirror.py", "sources/install-skill.md",
+                 "sources/search-benchmark.json", "sources/retired-urls.json"]:
         website_inputs[name] = digest((WEBSITE / name).read_bytes())
     website_inputs["hugo.toml"] = digest((WEBSITE / "hugo.toml").read_bytes())
     manifest = {

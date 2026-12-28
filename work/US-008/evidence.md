@@ -12,7 +12,7 @@ WalletAuthDev approved the 16 supplied acceptance criteria and authorized delive
 - `node_modules/.bin/vitest run tests/app/hosted-url-contract.test.ts tests/app/agent-distribution.test.ts` exited 0 with nine tests. The same command using `AGENT_AUTH_TEST_EXECUTABLE` selected the retained verified public `walletauth-cli@0.1.4` and exited 0 with nine tests. The TLS listener, trust root, SQLite databases, wallet identities and CLI state were disposable. The subprocesses connected to the fixture through a loopback tunnel restricted to its three authorities. Public DNS was unused.
 - `bash website/scripts/verify.sh` exited 0. The generated reference was reached from the homepage in Chromium and from both Markdown onboarding pages. The HTML and Markdown carried identical contract values and restrictions. The suite used pinned Hugo 0.172.3, the pinned Hextra archive, and installed Chromium 156.0.8078.79.
 - `bash scripts/verify.sh` exited 0 on the tested implementation with the complete-diff scope check enabled. It passed 48 harness self-tests, 41 structure fixtures, 383 product tests, 91 Chromium browser tests, 30 distribution fixtures, 14 installed-package tests, and all four website tests. Node 24.22.3 and system Chromium ran the local checks. Lighthouse SEO scored 100 for each selected page.
-- `python3 scripts/check_scope.py --base origin/main --head HEAD --discover-scope` and `git diff --check` exited 0 for the completed diff. The existing local verification and publication record from US-006-07 is included in scope. Hosted PR and CI await finished-result approval.
+- `python3 scripts/check_scope.py --base origin/main --head HEAD --discover-scope` and `git diff --check` exited 0 for the completed diff. The existing local verification and publication record from US-006-07 was included in scope.
 
 ## Acceptance matrix
 
@@ -41,4 +41,10 @@ Reviewed the complete diff against the attached story, Product Contract and decl
 
 ## Known limitations
 
-The named identity service was verified in an isolated test profile. DNS, certificate provisioning, production service activation and production autonomous access are outside US-008. The document does not claim live availability. Local browser checks used the Cloud's installed Chromium rather than the Playwright download. Hosted PR and CI are pending approval, and business acceptance awaits the human merge.
+The named identity service was verified in an isolated test profile. DNS, certificate provisioning, production service activation and production autonomous access are outside US-008. Local browser checks used the Cloud's installed Chromium. Codex Cloud blocked the proxy tunnel to the separately supplied Railway host before a request reached the service, so live Railway verification remains pending.
+
+## Human acceptance
+
+WalletAuthDev approved `7d49450d38e166a37d253f58222a62643295268b` for the upstream PR and CI. GitHub recorded successful Harness and product verification and PR path scope checks for that revision. WalletAuthDev merged PR #42 on 2026-12-28 at 00:06:29 UTC as `c5c9d8bf4c71d67c3e822b7789a4ac2080bfcaa9`. [PR #42](https://github.com/WalletAuthDev/walletauth/pull/42) · [Required CI](https://github.com/WalletAuthDev/walletauth/actions/runs/52082628991)
+
+The upstream website build and transfer succeeded for the merge. GitHub Pages deployed destination commit `62c0342f4842ef8c515065901fd936230ced4cfb` and passed canonical public-resource verification. The publication manifest includes the guide's HTML and Markdown. [Upstream publication](https://github.com/WalletAuthDev/walletauth/actions/runs/52192451187) · [Pages deployment](https://github.com/WalletAuthDev/walletauthdev.github.io/actions/runs/52192556083) · [Published guide](https://walletauth.dev/reference/urls/)

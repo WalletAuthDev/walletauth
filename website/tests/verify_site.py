@@ -7,6 +7,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -50,6 +51,20 @@ class WebsiteTests(unittest.TestCase):
         for obsolete in ["walletauth list --owner 0x0", "walletauth doctor --version 0.1.4"]:
             with self.subTest(obsolete=obsolete), self.assertRaisesRegex(ValueError, "Unverified CLI example"):
                 builder.validate_command(obsolete, help_text)
+
+    def test_api_documents_each_reviewed_method(self):
+        contract = (WEBSITE.parent / "backlog/US-008.md").read_text().split("## Acceptance criteria")[0]
+        expected = {
+            (method, path) for methods, paths in re.findall(r"(?m)^\| ((?:GET|POST|PATCH|DELETE)[A-Z, ]*) \| (.*?) \|", contract)
+            for method in methods.split(", ") for path in re.findall(r"`(/api/[^`]+)`", paths)
+        }
+        reference = (WEBSITE.parent / "knowledge/public/api.md").read_text()
+        observed = re.findall(r"(?m)^### (GET|POST|PATCH|DELETE) (/api/\S+) \{#[a-z0-9-]+\}$", reference)
+        self.assertEqual(len(expected), 46)
+        self.assertEqual(len(observed), len(expected))
+        self.assertEqual(set(observed), expected)
+        for method, path in observed:
+            self.assertIn(f"`{method} {path}`. ", reference)
 
     def test_production_check_verifies_extensionless_skill_license(self):
         class Response(BytesIO):
@@ -141,7 +156,7 @@ class WebsiteTests(unittest.TestCase):
             manifest = read_manifest(manifest_path)
             self.assertEqual(manifest_path.read_bytes(), (second / "publication-manifest.json").read_bytes())
             self.assertEqual(inventory(first / "site"), inventory(second / "site"))
-            self.assertIn("0.1.4", (first / "site/reference/skill/index.md").read_text())
+            self.assertIn("0.1.4", (first / "site/skills/index.md").read_text())
 
             site = first / "site"
             for name, expected in sources.items():
@@ -150,8 +165,8 @@ class WebsiteTests(unittest.TestCase):
             guide = (site / "index.md").read_text()
             shared = sources["references/workflow.md"].decode().split("\n\n")[1]
             self.assertEqual(guide.count(shared), 1)
-            self.assertIn("/tasks/manage/index.md", (site / "llms.txt").read_text())
-            self.assertIn("List applications owned by your wallet", (site / "llms-full.txt").read_text())
+            self.assertIn("/skills/index.md", (site / "llms.txt").read_text())
+            self.assertIn("List applications and inspect one", (site / "llms-full.txt").read_text())
             self.assertFalse((site / "openapi.json").exists())
             modified = site / SKILL / "0.1.4/SKILL.md"
             modified.write_bytes(b"modified")
@@ -256,9 +271,9 @@ class WebsiteTests(unittest.TestCase):
             self.assertTrue(transfer(withdrawn / "site", withdrawn / "publication-manifest.json", withdrawal_target))
             with self.assertRaisesRegex(ValueError, "history cannot be omitted or rewritten"):
                 transfer(first / "site", manifest_path, withdrawal_target)
-            self.assertNotIn(approval["tarball"], (withdrawn / "site/reference/skill/index.md").read_text())
-            self.assertIn("withdrawn", (withdrawn / "site/trust/releases/index.html").read_text())
-            self.assertIn("https://walletauth.dev/trust/releases/", changed_urls(manifest, withdrawn_manifest))
+            self.assertNotIn(approval["tarball"], (withdrawn / "site/skills/index.md").read_text())
+            self.assertIn("withdrawn", (withdrawn / "site/get-started/index.html").read_text())
+            self.assertIn("https://walletauth.dev/get-started/", changed_urls(manifest, withdrawn_manifest))
             self.assertEqual(changed_urls(manifest, manifest), [])
 
             local = build("local", {"status": "unavailable", "message": "Engineering fixture."})
@@ -272,9 +287,15 @@ class WebsiteTests(unittest.TestCase):
                 try:
                     for path in ["/", "/llms.txt", "/llms-full.txt", "/robots.txt", "/sitemap.xml",
                                  "/skills/walletauth/SKILL.md", "/skills/walletauth/0.1.4/SKILL.md",
-                                 "/reference/skill/index.md"]:
+                                 "/skills/index.md", "/get-started/", "/cli/", "/api/"]:
                         with urlopen(url + path, timeout=10) as response:
                             self.assertEqual(response.status, 200)
+                    retired = json.loads((WEBSITE / "sources/retired-urls.json").read_text())["routes"]
+                    for path in retired:
+                        for variant in (path, path + "index.md"):
+                            with self.subTest(retired=variant), self.assertRaises(HTTPError) as result:
+                                urlopen(url + variant, timeout=10)
+                            self.assertEqual(result.exception.code, 404)
                     subprocess.run(["node", WEBSITE / "tests/usage.mjs", url, CHROME], check=True)
                     subprocess.run(["node", WEBSITE / "tests/audit.mjs", url, CHROME], check=True)
                 finally:

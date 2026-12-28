@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "story": "US-009",
+  "allowed": [
+    {
+      "path": "tests/app/agent-distribution.test.ts",
+      "kind": "file"
+    },
+    {
+      "path": "backlog/STORY_MAP.md",
+      "kind": "file"
+    },
+    {
+      "path": "backlog/US-008.md",
+      "kind": "file"
+    },
+    {
+      "path": "backlog/US-009.md",
+      "kind": "file"
+    },
+    {
+      "path": "docs/DEVELOPMENT.md",
+      "kind": "file"
+    },
+    {
+      "path": "docs/PROJECT_STRUCTURE.md",
+      "kind": "file"
+    },
+    {
+      "path": "tests/app/hosted-url-contract.test.ts",
+      "kind": "file"
+    },
+    {
+      "path": "website/README.md",
+      "kind": "file"
+    },
+    {
+      "path": "website/hugo.toml",
+      "kind": "file"
+    },
+    {
+      "path": "website/scripts/site.py",
+      "kind": "file"
+    },
+    {
+      "path": "website/scripts/verify.sh",
+      "kind": "file"
+    },
+    {
+      "path": "website/sources/search-benchmark.json",
+      "kind": "file"
+    },
+    {
+      "path": "website/sources/retired-urls.json",
+      "kind": "file"
+    },
+    {
+      "path": "website/static/site.css",
+      "kind": "file"
+    },
+    {
+      "path": "website/tests/audit.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "website/tests/usage.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "website/tests/verify_site.py",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-008/evidence.md",
+      "kind": "file"
+    },
+    {
+      "path": "knowledge/public",
+      "kind": "directory"
+    },
+    {
+      "path": "website/content",
+      "kind": "directory"
+    },
+    {
+      "path": "website/layouts",
+      "kind": "directory"
+    },
+    {
+      "path": "work/US-009",
+      "kind": "directory"
+    },
+    {
+      "path": "website/sources/install-skill.md",
+      "kind": "file"
+    }
+  ]
+}

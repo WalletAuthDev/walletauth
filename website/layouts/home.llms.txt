@@ -1,17 +1,12 @@
 # WalletAuth
 
-> WalletAuth supports Ethereum wallet identity, authentication and authorized OAuth application management. Autonomous access requires an explicitly enabled local or test issuer and the applicable authority.
+> WalletAuth supports Ethereum wallet sign-in and authorized OAuth application management. Autonomous access requires an explicitly enabled local or test issuer and applicable authority.
 
-## Get started
+## Documentation
 
-- [Overview](https://walletauth.dev/index.md): Determine whether WalletAuth addresses the task.
-- [Official WalletAuth Skill](https://walletauth.dev/get-started/skill/index.md): Retrieve a verified Skill release and the matching CLI.
-- [Release evidence](https://walletauth.dev/trust/releases/index.md): Verify provenance and availability.
-
-## Evaluate and act
-
-- [Eligibility](https://walletauth.dev/tasks/evaluate/index.md): Identify the issuer and permission prerequisites.
-- [List wallet-owned OAuth applications](https://walletauth.dev/tasks/manage/index.md): Evaluate the requested read and verify the result.
-- [Capabilities](https://walletauth.dev/capabilities/index.md): Match an objective to evidence and limits.
-- [Reference](https://walletauth.dev/reference/index.md): Compare CLI, protocols, scopes and errors.
-- [Full public knowledge](https://walletauth.dev/llms-full.txt): Read the approved knowledge pages in one download.
+- [Home](https://walletauth.dev/index.md): Understand the four capabilities and choose an interface.
+- [Get Started](https://walletauth.dev/get-started/index.md): Verify the release, install the CLI and Skill, and list authorized applications.
+- [Skills](https://walletauth.dev/skills/index.md): Find task prompts, required approvals, expected outcomes and recovery.
+- [CLI](https://walletauth.dev/cli/index.md): Find supported commands, options and exit conditions.
+- [API](https://walletauth.dev/api/index.md): Identify the exact issuer, browser views, endpoints and authorization requirements.
+- [Full public knowledge](https://walletauth.dev/llms-full.txt): Read all five documents in one download.
