@@ -35,7 +35,7 @@ Fragment views are served by the root page. Follow the transaction link returned
 
 Paths below are relative to the trusted identity origin, written as `$TRUSTED_ORIGIN` in shell examples. Identifiers such as `{id}` and `{client_id}` must come from your own verified transaction or authorized metadata. Fields in angle brackets are redacted values. Examples are transport illustrations and never execute on this site.
 
-`Browser GET` uses the current first-party Secure/HttpOnly cookies where applicable. `Browser JSON` adds the exact `Origin` header and `Content-Type: application/json`; never export the cookies to automation. `Agent JSON` is for the enabled local or test runtime with those same-origin headers, `X-Walletgate-Agent: 1` and its own protected cookies. `Form` means `Content-Type: application/x-www-form-urlencoded` on a protocol POST. `Bearer` means `Authorization: Bearer <authorized access token>` from that caller. Application write requests with a JSON body use `Content-Type: application/json`. Send `Accept: application/json` for JSON responses. Authorization can redirect the browser instead. Response samples omit credentials and nonessential fields.
+`Browser GET` uses the current first-party Secure/HttpOnly cookies where applicable. `Browser JSON` adds the exact `Origin` header and `Content-Type: application/json`. Never export the cookies to automation. `Agent JSON` is for the enabled local or test runtime with those same-origin headers, `X-Walletgate-Agent: 1` and its own protected cookies. `Form` means `Content-Type: application/x-www-form-urlencoded` on a protocol POST. `Bearer` means `Authorization: Bearer <authorized access token>` from that caller. Application write requests with a JSON body use `Content-Type: application/json`. Send `Accept: application/json` for JSON responses. Authorization can redirect the browser instead. Response samples omit credentials and nonessential fields.
 
 ### OIDC sign-in {#oidc-sign-in}
 
@@ -59,11 +59,11 @@ A replayed rotating refresh credential can invalidate the affected family. Seria
 
 ### Security and permissions {#security}
 
-Treat approval URLs as interaction handles rather than credentials. Preserve callback URI, browser transaction, state, verifier, issuer and user bindings. Store secrets only with the relying-party service or protected CLI state. Machine requests use approved self-operations. Owner/agent scopes such as `clients:read` and `clients:update` are separate; a delegated management token also needs the per-application permission behind that grant. Registration needs a valid single-use IAT. Confirm issuer, exact target and the irreversible intent before deletion.
+Treat approval URLs as interaction handles rather than credentials. Preserve callback URI, browser transaction, state, verifier, issuer and user bindings. Store secrets only with the relying-party service or protected CLI state. Machine requests use approved self-operations. Owner/agent scopes such as `clients:read` and `clients:update` are separate. A delegated management token also needs the per-application permission behind that grant. Registration needs a valid single-use IAT. Confirm issuer, exact target and the irreversible intent before deletion.
 
 ### Errors and recovery {#errors}
 
-`400` indicates invalid input, scope, grant or selection. `401` indicates a missing or expired credential or an invalid proof. `403` is an origin, session binding or authority denial. `404` can hide a foreign or unauthorized target. `409` means the interaction, request or authorization changed; reload or reconcile. `410` means a transaction expired or was consumed. For `429` observe `Retry-After`. For `5xx` check service state and reconcile ambiguous writes. Retry registration only with the same stable request ID and identical metadata. A lost one-time secret cannot be recovered by replay.
+`400` indicates invalid input, scope, grant or selection. `401` indicates a missing or expired credential or an invalid proof. `403` is an origin, session binding or authority denial. `404` can hide a foreign or unauthorized target. `409` means the interaction, request or authorization changed. Reload or reconcile. `410` means a transaction expired or was consumed. For `429` observe `Retry-After`. For `5xx` check service state and reconcile ambiguous writes. Retry registration only with the same stable request ID and identical metadata. A lost one-time secret cannot be recovered by replay.
 
 ## Operation index {#operation-index}
 
@@ -83,11 +83,11 @@ Treat approval URLs as interaction handles rather than credentials. Preserve cal
 
 ### GET /api/auth/oauth2/userinfo {#get-api-auth-oauth2-userinfo}
 
-`GET /api/auth/oauth2/userinfo`. Relying-party Bearer with an active `openid` access token. No body or query. Sample response `200 {"sub":"<verified lowercase wallet address>"}`. An expired, revoked or unrelated token returns `401`; renew within the authorized flow.
+`GET /api/auth/oauth2/userinfo`. Relying-party Bearer with an active `openid` access token. No body or query. Sample response `200 {"sub":"<verified lowercase wallet address>"}`. An expired, revoked or unrelated token returns `401`. Renew within the authorized flow.
 
 ### POST /api/auth/oauth2/userinfo {#post-api-auth-oauth2-userinfo}
 
-`POST /api/auth/oauth2/userinfo`. Relying-party Bearer and optional empty form; for a nonempty body use Form without duplicate keys. Sample request body empty; response `200 {"sub":"<verified lowercase wallet address>"}`. Correct `400` form errors and renew after `401`.
+`POST /api/auth/oauth2/userinfo`. Relying-party Bearer and optional empty form. For a nonempty body use Form without duplicate keys. Sample request body is empty. Example response `200 {"sub":"<verified lowercase wallet address>"}`. Correct `400` form errors and renew after `401`.
 
 ### GET /api/auth/jwks {#get-api-auth-jwks}
 
@@ -105,7 +105,7 @@ Treat approval URLs as interaction handles rather than credentials. Preserve cal
 
 ### POST /api/logout {#post-api-logout}
 
-`POST /api/logout`. Browser JSON with the current session. Example `{}`. Success `200 {"success":true}` clears browser session cookies. On `400` report failure; an agent session uses its own logout route.
+`POST /api/logout`. Browser JSON with the current session. Example `{}`. Success `200 {"success":true}` clears browser session cookies. On `400` report failure. An agent session uses its own logout route.
 
 ### GET /api/session {#get-api-session}
 
@@ -145,11 +145,11 @@ Treat approval URLs as interaction handles rather than credentials. Preserve cal
 
 ### POST /api/qr/complete {#post-api-qr-complete}
 
-`POST /api/qr/complete`. Initiating Browser JSON with its owner cookie after approval. Example `{"id":"<QR id>"}`. Success `200 {"success":true}` redeems the request once and establishes the desktop session. On `410`, restart; another browser cannot redeem it.
+`POST /api/qr/complete`. Initiating Browser JSON with its owner cookie after approval. Example `{"id":"<QR id>"}`. Success `200 {"success":true}` redeems the request once and establishes the desktop session. On `410`, restart; Only the initiating browser can redeem it.
 
 ### POST /api/auth/agent/challenge {#post-api-auth-agent-challenge}
 
-`POST /api/auth/agent/challenge`. Enabled Agent JSON for the runtime's wallet. Example `{"address":"<Ethereum address>","chainId":1}`. Success `200` returns the exact SIWE `message`, `address`, `expiresAt` and protected attempt binding. `404` means disabled; `403` means untrusted request. Stop on either.
+`POST /api/auth/agent/challenge`. Enabled Agent JSON for the runtime's wallet. Example `{"address":"<Ethereum address>","chainId":1}`. Success `200` returns the exact SIWE `message`, `address`, `expiresAt` and protected attempt binding. `404` means disabled. `403` means untrusted request. Stop on either.
 
 ### POST /api/auth/agent/verify {#post-api-auth-agent-verify}
 
@@ -175,19 +175,19 @@ Treat approval URLs as interaction handles rather than credentials. Preserve cal
 
 ### POST /api/auth/oauth2/revoke {#post-api-auth-oauth2-revoke}
 
-`POST /api/auth/oauth2/revoke`. Form with `token` and optional `token_type_hint`. Authenticate the confidential relying party with its registered client method; delegated CLI supplies `client_id=walletgate-cli` and typically the refresh credential; eligible agent uses `client_id=walletgate-agent` for its access token. Example `token=<credential>&token_type_hint=refresh_token`. Successful response `200 {}`. On failure preserve credentials for retry or use the authorized browser revoke view.
+`POST /api/auth/oauth2/revoke`. Form with `token` and optional `token_type_hint`. Authenticate the confidential relying party with its registered client method. The delegated CLI supplies `client_id=walletgate-cli` and typically the refresh credential. Eligible agent uses `client_id=walletgate-agent` for its access token. Example `token=<credential>&token_type_hint=refresh_token`. Successful response `200 {}`. On failure preserve credentials for retry or use the authorized browser revoke view.
 
 ### POST /api/auth/device/code {#post-api-auth-device-code}
 
-`POST /api/auth/device/code`. Unauthenticated delegated CLI Form. Example `client_id=walletgate-cli&resource=urn:walletgate:management&scope=clients:manage%20offline_access`; optionally add `clients:register`, `walletgate_label` and original `walletgate_replace`. `200` returns `device_code`, `user_code`, `verification_uri`, optional `verification_uri_complete`, `expires_in` and `interval`. Show only the public code and URL. `400` means fix client, resource or scopes.
+`POST /api/auth/device/code`. Unauthenticated delegated CLI Form. Example `client_id=walletgate-cli&resource=urn:walletgate:management&scope=clients:manage%20offline_access`. Optionally add `clients:register`, `walletgate_label` and original `walletgate_replace`. `200` returns `device_code`, `user_code`, `verification_uri`, optional `verification_uri_complete`, `expires_in` and `interval`. Show only the public code and URL. `400` means fix client, resource or scopes.
 
 ### POST /api/management/iat {#post-api-management-iat}
 
-`POST /api/management/iat`. Delegated Bearer with separate registration consent, or enabled owner Agent Bearer with `clients:register` and exact validated registration metadata. Example delegated JSON `{}`; agent JSON uses the name, redirects, request ID and optional machine profile shown for registration. `201` returns `initial_access_token` and `expires_at`. Limited to one registration. On `403`, obtain the appropriate explicit authorization; on `429` honor the wait.
+`POST /api/management/iat`. Delegated Bearer with separate registration consent, or enabled owner Agent Bearer with `clients:register` and exact validated registration metadata. Example delegated JSON `{}`. Agent JSON uses the name, redirects, request ID and optional machine profile shown for registration. `201` returns `initial_access_token` and `expires_at`. Limited to one registration. On `403`, obtain the appropriate explicit authorization. On `429` honor the wait.
 
 ### GET /api/management/authorizations {#get-api-management-authorizations}
 
-`GET /api/management/authorizations`. Browser GET with owner SIWE session. Example no query or body; `200 {"authorizations":[]}` or records with `id`, `label`, permissions, registration, creation, last use, expiry and active status. `401` means restore owner sign-in.
+`GET /api/management/authorizations`. Browser GET with owner SIWE session. The request has no query or body. The response is `200 {"authorizations":[]}` or records with `id`, `label`, permissions, registration, creation, last use, expiry and active status. `401` means restore owner sign-in.
 
 ### POST /api/management/authorizations/{id} {#post-api-management-authorizations-id}
 
@@ -195,11 +195,11 @@ Treat approval URLs as interaction handles rather than credentials. Preserve cal
 
 ### GET /api/management/machine/authorizations {#get-api-management-machine-authorizations}
 
-`GET /api/management/machine/authorizations`. Browser GET for the verified owner. Example `200 {"address":"<owner>","clients":[]}`; entries include `clientId`, `name`, `operations`, `revision` and a session-bound `review`. A `needsLogin` response requires wallet sign-in.
+`GET /api/management/machine/authorizations`. Browser GET for the verified owner. Example `200 {"address":"<owner>","clients":[]}`. Entries include `clientId`, `name`, `operations`, `revision` and a session-bound `review`. A `needsLogin` response requires wallet sign-in.
 
 ### POST /api/management/machine/authorizations/{id} {#post-api-management-machine-authorizations-id}
 
-`POST /api/management/machine/authorizations/{id}`. Browser JSON for the same owner and reviewed client ID. Example `{"operations":["read"],"revision":1,"review":"<review handle>"}`. `200 {"saved":true}` changes the approved set; an empty set revokes self-management. On `409`, reload the current permissions and review again.
+`POST /api/management/machine/authorizations/{id}`. Browser JSON for the same owner and reviewed client ID. Example `{"operations":["read"],"revision":1,"review":"<review handle>"}`. `200 {"saved":true}` changes the approved set. An empty set revokes self-management. On `409`, reload the current permissions and review again.
 
 ### GET /api/authorization/{id} {#get-api-authorization-id}
 
@@ -207,7 +207,7 @@ Treat approval URLs as interaction handles rather than credentials. Preserve cal
 
 ### POST /api/authorization/{id} {#post-api-authorization-id}
 
-`POST /api/authorization/{id}`. Browser JSON after the same session reviewed consent. Example `{"accept":true}` or `false` for denial. `200` returns a redirect result with a validated callback URL. Apply state verification on callback. On `409` review the current session; on `410` start again.
+`POST /api/authorization/{id}`. Browser JSON after the same session reviewed consent. Example `{"accept":true}` or `false` for denial. `200` returns a redirect result with a validated callback URL. Apply state verification on callback. On `409` review the current session. On `410` start again.
 
 ### GET /api/management/approval/{id} {#get-api-management-approval-id}
 
@@ -215,7 +215,7 @@ Treat approval URLs as interaction handles rather than credentials. Preserve cal
 
 ### POST /api/management/approval/{id} {#post-api-management-approval-id}
 
-`POST /api/management/approval/{id}`. Browser JSON with the reviewed owner session and CLI binding. Example `{"accept":true,"registration":false,"permissions":{"example-client-id":["read"]}}`. `200` returns the callback redirect; refusal returns an OAuth error callback. On `400` review the owner-approved selection, `409` review again, or `410` start over.
+`POST /api/management/approval/{id}`. Browser JSON with the reviewed owner session and CLI binding. Example `{"accept":true,"registration":false,"permissions":{"example-client-id":["read"]}}`. `200` returns the callback redirect. Refusal returns an OAuth error callback. On `400` review the owner-approved selection, `409` review again, or `410` start over.
 
 ### GET /api/management/machine/approval/{id} {#get-api-management-machine-approval-id}
 
@@ -223,7 +223,7 @@ Treat approval URLs as interaction handles rather than credentials. Preserve cal
 
 ### POST /api/management/machine/approval/{id} {#post-api-management-machine-approval-id}
 
-`POST /api/management/machine/approval/{id}`. Browser JSON with the reviewed session. Example `{"accept":true,"operations":["read"]}` using only operations from the request. `200 {"approved":true}` records approval. `401` requires sign-in; `409` requires a fresh review.
+`POST /api/management/machine/approval/{id}`. Browser JSON with the reviewed session. Example `{"accept":true,"operations":["read"]}` using only operations from the request. `200 {"approved":true}` records approval. `401` requires sign-in. `409` requires a fresh review.
 
 ### GET /api/management/device/session {#get-api-management-device-session}
 
@@ -231,7 +231,7 @@ Treat approval URLs as interaction handles rather than credentials. Preserve cal
 
 ### POST /api/management/device {#post-api-management-device}
 
-`POST /api/management/device`. Browser JSON with a verified session. Review `{"action":"review","user_code":"<display code>"}` to receive the request label, owner, available clients and expiry. Decide with `{"action":"decide","user_code":"<display code>","accept":true,"offline":true,"confirmed":true,"registration":false,"permissions":{}}`; chosen per-app permissions can be supplied. `200` returns approval and status message. `{"action":"release","user_code":"<display code>"}` releases a review where eligible. A `409` requires review, `410` restart, and `429` requires waiting.
+`POST /api/management/device`. Browser JSON with a verified session. Review `{"action":"review","user_code":"<display code>"}` to receive the request label, owner, available clients and expiry. Decide with `{"action":"decide","user_code":"<display code>","accept":true,"offline":true,"confirmed":true,"registration":false,"permissions":{}}`. Chosen per-app permissions can be supplied. `200` returns approval and status message. `{"action":"release","user_code":"<display code>"}` releases a review where eligible. A `409` requires review, `410` restart, and `429` requires waiting.
 
 ### Token grant examples {#token-grant-examples}
 
@@ -251,19 +251,19 @@ Each row is an example Form request to `POST /api/auth/oauth2/token`. Angle brac
 
 ### GET /api/applications {#get-api-applications}
 
-`GET /api/applications`. Authorized Agent or delegated Bearer. The former needs `clients:read`; the latter needs the management grant and approved read targets. No query or body. Sample `200 {"applications":[{"clientId":"example-client-id","name":"Demo"}]}` or an empty list. Wrong token returns `401`. Machine credentials cannot list.
+`GET /api/applications`. Authorized Agent or delegated Bearer. The former needs `clients:read`. The latter needs the management grant and approved read targets. No query or body. Sample `200 {"applications":[{"clientId":"example-client-id","name":"Demo"}]}` or an empty list. Wrong token returns `401`. Machine credentials cannot list.
 
 ### POST /api/applications {#post-api-applications}
 
-`POST /api/applications`. Bearer IAT with explicit registration authority and JSON. Example `{"name":"Demo","redirectUris":["https://example.test/callback"],"requestId":"123e4567-e89b-42d3-a456-426614174000"}`. Add the reviewed `machine` fields below when applicable. `201` includes `application`, `replayed` and a one-time `clientSecret` if issued. A reconciled response exposes public metadata only. On `401` obtain authorized IAT; on an ambiguous result retry only the original ID and metadata.
+`POST /api/applications`. Bearer IAT with explicit registration authority and JSON. Example `{"name":"Demo","redirectUris":["https://example.test/callback"],"requestId":"123e4567-e89b-42d3-a456-426614174000"}`. Add the reviewed `machine` fields below when applicable. `201` includes `application`, `replayed` and a one-time `clientSecret` if issued. A reconciled response exposes public metadata only. On `401` obtain authorized IAT. On an ambiguous result retry only the original ID and metadata.
 
 ### GET /api/applications/{client_id} {#get-api-applications-client-id}
 
-`GET /api/applications/{client_id}`. Bearer for this exact authorized ID. Agent `clients:read`, delegated read on target or machine self-read. Example `200 {"application":{"clientId":"example-client-id","name":"Demo","redirectUris":["https://example.test/callback"]}}`. `404` hides a missing or unauthorized app; check owner, target and grant.
+`GET /api/applications/{client_id}`. Bearer for this exact authorized ID. Agent `clients:read`, delegated read on target or machine self-read. Example `200 {"application":{"clientId":"example-client-id","name":"Demo","redirectUris":["https://example.test/callback"]}}`. `404` hides a missing or unauthorized app. Check owner, target and grant.
 
 ### PATCH /api/applications/{client_id} {#patch-api-applications-client-id}
 
-`PATCH /api/applications/{client_id}`. Application write with authorized Bearer, JSON and `clients:update` or delegated target update. Machine can update only its own approved application. Example `{"name":"Demo","redirectUris":["https://example.test/new-callback"]}` replaces the complete set. `200 {"clientId":"example-client-id","outcome":"updated"}`. On `404` verify authorization; on uncertainty perform an authorized GET.
+`PATCH /api/applications/{client_id}`. Application write with authorized Bearer, JSON and `clients:update` or delegated target update. Machine can update only its own approved application. Example `{"name":"Demo","redirectUris":["https://example.test/new-callback"]}` replaces the complete set. `200 {"clientId":"example-client-id","outcome":"updated"}`. On `404` verify authorization. On uncertainty perform an authorized GET.
 
 ### DELETE /api/applications/{client_id} {#delete-api-applications-client-id}
 
@@ -271,7 +271,7 @@ Each row is an example Form request to `POST /api/auth/oauth2/token`. Angle brac
 
 ### POST /api/management/machine/registrations {#post-api-management-machine-registrations}
 
-`POST /api/management/machine/registrations`. Delegated Bearer with registration consent and validated registration JSON including `machine`. Example registration fields below. `201` returns `id`, `approval_url` for `/#machine={id}` and `expires_at`. Give the human the generated link. `403` means consent is missing; `429` means wait.
+`POST /api/management/machine/registrations`. Delegated Bearer with registration consent and validated registration JSON including `machine`. Example registration fields below. `201` returns `id`, `approval_url` for `/#machine={id}` and `expires_at`. Give the human the generated link. `403` means consent is missing. `429` means wait.
 
 ### GET /api/management/machine/registrations/{id} {#get-api-management-machine-registrations-id}
 

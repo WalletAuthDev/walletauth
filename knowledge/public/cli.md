@@ -86,7 +86,7 @@ Syntax `walletauth init --origin ORIGIN`. On a pre-provisioned standalone runtim
 walletauth init --origin "$TRUSTED_ORIGIN"
 ```
 
-An HTTPS origin has no path or trailing slash. HTTP is supported only for loopback development. `init` stores a new key locally when none exists and returns `agent_id` and `issuer`; using the same trusted origin reuses the existing identity. Discovery or issuer conflict exits nonzero. Preserve the existing runtime and confirm the intended origin.
+An HTTPS origin has no path or trailing slash. HTTP is supported only for loopback development. `init` stores a new key locally when none exists and returns `agent_id` and `issuer`. Using the same trusted origin reuses the existing identity. Discovery or issuer conflict exits nonzero. Preserve the existing runtime and confirm the intended origin.
 
 ### identity {#inspect-identity}
 
@@ -129,7 +129,7 @@ npm run cli -- login --origin "$TRUSTED_ORIGIN" --label "Review Demo" --no-open 
 npm run cli -- logout --profile demo
 ```
 
-`login` requires `--origin ORIGIN`. Label defaults to `CLI`; `--label LABEL` accepts 1–80 characters. It opens the browser by default. `--no-open` prints the approval URL and keeps the CLI waiting on its loopback callback. The human signs in, reviews targets and selects registration and any per-app actions. The result identifies the owner, authorization ID and permissions. Denial or expiry exits 3. Reauthorize with the intended owner and matching profile. A successful replacement invalidates the old authorization for that profile.
+`login` requires `--origin ORIGIN`. Label defaults to `CLI`. `--label LABEL` accepts 1–80 characters. It opens the browser by default. `--no-open` prints the approval URL and keeps the CLI waiting on its loopback callback. The human signs in, reviews targets and selects registration and any per-app actions. The result identifies the owner, authorization ID and permissions. Denial or expiry exits 3. Reauthorize with the intended owner and matching profile. A successful replacement invalidates the old authorization for that profile.
 
 All delegated operations accept `--profile NAME` (default `default`) and `--state-dir ABSOLUTE_PATH` (default `$XDG_STATE_HOME/walletgate` or `~/.local/state/walletgate`). Keep the directory mode `0700` and files `0600`. Reauthorize with a separate profile for another issuer. `logout` revokes the current grant and returns `logged_out: true`. Exit 4 retains its credentials for retry or browser revocation at `/#authorizations` on that service.
 
@@ -141,7 +141,7 @@ All delegated operations accept `--profile NAME` (default `default`) and `--stat
 walletauth token --scope clients:read
 ```
 
-The eligible owner may repeat `--scope SCOPE` for explicitly authorized operations, including `clients:read`, `clients:update`, `clients:delete` and `clients:register` where allowed by policy. Request the minimum needed. Supply at least one authorized scope for an explicit token request. The result reports scopes and expiry; token bytes stay protected. On missing authority, stop and report the refused scope.
+The eligible owner may repeat `--scope SCOPE` for explicitly authorized operations, including `clients:read`, `clients:update`, `clients:delete` and `clients:register` where allowed by policy. Request the minimum needed. Supply at least one authorized scope for an explicit token request. The result reports scopes and expiry. Token bytes stay protected. On missing authority, stop and report the refused scope.
 
 ### iat {#iat}
 
@@ -232,6 +232,6 @@ npm run cli -- update example-client-id --profile demo --name Demo --redirect ht
 npm run cli -- delete example-client-id --profile demo --yes
 ```
 
-The grant needs registration authority for `create`, or target-specific read, update or delete approval for the other operations. `list` has no target argument. `get`, `update` and `delete` take the exact client ID. `create` accepts an optional UUID and generates one if omitted; supply and retain it to reconcile and use `--secret-file` for an explicit protected credential path. The CLI obtains an authorized IAT internally. The human must approve management of a newly created target in a separate login. Updates supply the full name and redirect set. In an interactive terminal, deletion without `--yes` asks you to type the exact client ID. Noninteractive deletion requires `--yes` following human authorization.
+The grant needs registration authority for `create`, or target-specific read, update or delete approval for the other operations. `list` has no target argument. `get`, `update` and `delete` take the exact client ID. `create` accepts an optional UUID and generates one if omitted. Supply and retain it to reconcile and use `--secret-file` for an explicit protected credential path. The CLI obtains an authorized IAT internally. The human must approve management of a newly created target in a separate login. Updates supply the full name and redirect set. In an interactive terminal, deletion without `--yes` asks you to type the exact client ID. Noninteractive deletion requires `--yes` following human authorization.
 
 Expect JSON application metadata, a protected one-time secret path when issued, an operation outcome or an empty allowed list. Exit codes are `0` success, `1` unexpected or connectivity error, `2` input or operation error, `3` authorization required, `4` revocation incomplete, `5` rate-limited, and `6` absent or unauthorized target. For expired grants, ask the human to reauthorize. For rate limits, wait for the prescribed interval. For uncertain registration, retry only with the original request ID and metadata. Never infer permission from a browser session, public ID or URL.
