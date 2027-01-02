@@ -161,12 +161,25 @@ class WebsiteTests(unittest.TestCase):
             self.assertIn("0.1.4", (first / "site/skills/index.md").read_text())
 
             site = first / "site"
+            for page in ["get-started/index.md", "skills/index.md", "llms-full.txt"]:
+                article = (site / page).read_text()
+                self.assertIn("Install the WalletAuth Skill for this project", article)
+                self.assertIn("walletauth-cli@0.1.4", article)
+                self.assertIn(approval["sha256"], article)
+                self.assertIn("Installed, pending host verification", article)
+                self.assertIn("openclaw skills check --agent ID", article)
+            guide = (site / "get-started/index.md").read_text()
+            local_check = "env -u AGENT_AUTH_ORIGIN walletauth doctor --skill-version 0.1.4"
+            self.assertLess(guide.index(local_check), guide.index("Next task"))
+            self.assertLess(guide.index("Next task"), guide.index("walletauth identity"))
+            self.assertIn(local_check, (site / "cli/index.md").read_text())
             for name, expected in sources.items():
                 for prefix in (site / SKILL, site / SKILL / "0.1.4"):
                     self.assertEqual((prefix / name).read_bytes(), expected)
             guide = (site / "index.md").read_text()
             shared = sources["references/workflow.md"].decode().split("\n\n")[1]
             self.assertEqual(guide.count(shared), 1)
+            self.assertIn("walletauth-cli@0.1.4 and Skill 0.1.4", (site / "llms.txt").read_text())
             self.assertIn("/skills/index.md", (site / "llms.txt").read_text())
             self.assertIn("With `clients:read`, the Skill uses `walletauth list`", (site / "llms-full.txt").read_text())
             self.assertFalse((site / "openapi.json").exists())
@@ -279,6 +292,15 @@ class WebsiteTests(unittest.TestCase):
             self.assertEqual(changed_urls(manifest, manifest), [])
 
             local = build("local", {"status": "unavailable", "message": "Engineering fixture."})
+            for output in [withdrawn, local]:
+                self.assertIn("No verified installation", (output / "site/llms.txt").read_text())
+                for page in ["llms.txt", "llms-full.txt", "get-started/index.md", "skills/index.md",
+                             "cli/index.md", "index.md", "api/index.md"]:
+                    text = (output / "site" / page).read_text()
+                    for instruction in ["Install the WalletAuth Skill", "npm install --global",
+                                        "walletauth setup skills --agent codex", "walletauth-cli@0.1.4",
+                                        "env -u AGENT_AUTH_ORIGIN", approval["sha256"]]:
+                        self.assertNotIn(instruction, text, page)
             with self.assertRaisesRegex(ValueError, "fixture"):
                 transfer(local / "site", local / "publication-manifest.json", target)
 

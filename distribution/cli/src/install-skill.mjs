@@ -40,10 +40,11 @@ async function directories(path) {
 async function verifyExisting(destination, content) {
   await directories(destination);
   if (!await info(destination)) return false;
-  const entries = (await readdir(destination)).sort().join(',');
+  const entries = (await readdir(destination)).sort();
   const reference = join(destination, 'references');
   await directories(reference);
-  if (!['LICENSE,SKILL.md,references', '.walletauth-install.json,LICENSE,SKILL.md,references'].includes(entries) ||
+  if (!['LICENSE', 'SKILL.md', 'references'].every(name => entries.includes(name)) ||
+      entries.length !== (entries.includes(stateFile) ? 4 : 3) ||
       !await info(reference) || (await readdir(reference)).join(',') !== 'workflow.md') {
     throw new Error('An unrelated or modified walletauth skill is already installed. Choose a different scope or move it explicitly.');
   }
@@ -54,17 +55,21 @@ async function verifyExisting(destination, content) {
     if (!(await info(file))?.isFile()) throw new Error('Skill installation refuses unexpected files and symlinks.');
     files[path] = sha(await readFile(file));
   }
-  if (references.every(path => files[path] === sha(content[path]))) return true;
-
-  let marker;
+  const identical = references.every(path => files[path] === sha(content[path]));
   const markerPath = join(destination, stateFile);
-  if ((await info(markerPath))?.isFile()) {
-    try { marker = JSON.parse(await readFile(markerPath, 'utf8')); } catch { /* handled below */ }
+  const markerStat = await info(markerPath);
+  if (!markerStat && identical) return true;
+  if (markerStat && !markerStat.isFile()) throw new Error('Skill installation refuses unexpected files and symlinks.');
+  let marker;
+  if (markerStat) {
+    try { marker = JSON.parse(await readFile(markerPath, 'utf8')); } catch { /* reject below */ }
   }
-  if (!references.every(path => marker?.schema === 1 && marker.files?.[path] === files[path])) {
-    throw new Error('An unrelated or modified walletauth skill is already installed. Choose a different scope or move it explicitly.');
+  const version = /^  version: "([^"]+)"$/m.exec(await readFile(join(destination, 'SKILL.md'), 'utf8'))?.[1];
+  if (!version || marker?.schema !== 1 || marker.version !== version ||
+      !references.every(path => marker.files?.[path] === files[path])) {
+    throw new Error('An unrelated or modified walletauth skill is already installed. Inspect the existing files.');
   }
-  return false;
+  return identical;
 }
 
 function runNpm(args, error, options = {}) {
@@ -77,7 +82,7 @@ function runNpm(args, error, options = {}) {
 
 function requireNpm() {
   const version = runNpm(['--version'], 'Install npm >=10 and make it executable on PATH.');
-  if (Number(version.split('.')[0]) < 10) throw new Error('Install npm >=10 and make it executable on PATH.');
+  if (!/^\d+\.\d+\.\d+$/.test(version) || Number(version.split('.')[0]) < 10) throw new Error('Install npm >=10 and make it executable on PATH.');
 }
 
 async function samePackage(directory, root, pkg) {
@@ -118,6 +123,11 @@ export async function installSkill(root, options, pkg) {
   const content = Object.fromEntries(await Promise.all(references.map(async path =>
     [path, await readFile(new URL('skills/walletauth/' + path, root))])));
 
+  if (options['install-cli']) requireNpm();
+  if (!content['SKILL.md'].toString().startsWith('---\nname: walletauth\n') ||
+      !content['SKILL.md'].toString().includes('\nmetadata:\n  version: "' + pkg.version + '"\n---\n')) {
+    throw new Error('The packaged Skill does not match the CLI version. Check the reviewed release.');
+  }
   await directories(directory);
   await mkdir(directory, { recursive: true });
   const lock = join(directory, '.walletauth-installing');
@@ -132,7 +142,6 @@ export async function installSkill(root, options, pkg) {
   try {
     if (await info(backup)) throw new Error('WalletAuth setup found a retained backup. Inspect it before retrying.');
     const already = await verifyExisting(destination, content);
-    if (options['install-cli']) requireNpm();
     if (options['install-cli']) cliChanged = await installCli(root, options, pkg);
     if (!already) {
       const stage = await mkdtemp(join(lock, 'stage-'));

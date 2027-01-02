@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "story": "US-010-01",
+  "allowed": [
+    {
+      "path": "backlog/STORY_MAP.md",
+      "kind": "file"
+    },
+    {
+      "path": "backlog/US-009-01.md",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-009-01/evidence.md",
+      "kind": "file"
+    },
+    {
+      "path": "backlog/US-010-01.md",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-010-01/plan.md",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-010-01/evidence.md",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-010-01/scope.json",
+      "kind": "file"
+    },
+    {
+      "path": "website/content/_index.md",
+      "kind": "file"
+    },
+    {
+      "path": "website/content/get-started.md",
+      "kind": "file"
+    },
+    {
+      "path": "website/sources/install-skill.md",
+      "kind": "file"
+    },
+    {
+      "path": "knowledge/public/skills.md",
+      "kind": "file"
+    },
+    {
+      "path": "knowledge/public/api.md",
+      "kind": "file"
+    },
+    {
+      "path": "knowledge/public/cli.md",
+      "kind": "file"
+    },
+    {
+      "path": "website/tests/verify_site.py",
+      "kind": "file"
+    },
+    {
+      "path": "website/scripts/site.py",
+      "kind": "file"
+    },
+    {
+      "path": "skills/walletauth/SKILL.md",
+      "kind": "file"
+    },
+    {
+      "path": "skills/walletauth/references/workflow.md",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/src/install-skill.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/src/walletauth.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "distribution/cli/tests/distribution.test.mjs",
+      "kind": "file"
+    },
+    {
+      "path": "website/layouts/home.llms.txt",
+      "kind": "file"
+    }
+  ]
+}

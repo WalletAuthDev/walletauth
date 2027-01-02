@@ -11,6 +11,10 @@ layout = "home"
 > **Availability**
 > <!-- shared:issuer-availability -->
 
+<!-- verified:start -->
+Ask your agent to install WalletAuth. You can verify the tools before choosing an identity service.
+<!-- verified:end -->
+
 WalletAuth is a self-hostable identity and authorization provider. It handles Sign-In with Ethereum (SIWE) for people and agents. Developers can add wallet sign-in through OpenID Connect (OIDC) without building a wallet connection flow.
 
 ## Capabilities {#capabilities}

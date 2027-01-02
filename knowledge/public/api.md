@@ -3,6 +3,8 @@ title = "WalletAuth API reference"
 description = "The WalletAuth identity-service issuer, browser approval procedures and supported HTTP operations."
 +++
 
+Installing the Skill requires no WalletAuth API request. Check your trusted issuer only when you choose to connect.
+
 WalletAuth provides Ethereum wallet sign-in through OpenID Connect (OIDC) and controls application management through OAuth 2.0. Use the identity service for requests. The public website serves documentation.
 
 [OIDC sign-in](#oidc-sign-in) · [List applications](#read-an-agents-applications) · [Operation index](#operation-index) · [Grant examples](#token-grant-examples) · [Registration fields](#registration-fields) · [Errors](#errors)

@@ -3,7 +3,7 @@ title = "WalletAuth Skills for AI agents"
 description = "Use the released WalletAuth Skill or the repository-local human-delegated companion for authorized tasks."
 +++
 
-Ask your agent to sign in, check its permissions or manage an OAuth application. First choose **whose wallet owns the application**. That determines which Skill the agent should use and who must approve the task.
+To verify the tools first, [set up the Skill](#released-skill). For a separate wallet task, ask your agent to sign in, check its permissions or manage an OAuth application. First choose **whose wallet owns the application**. That determines which Skill the agent should use and who must approve the task.
 
 | Owner | Skill | Where it runs | How access works |
 | --- | --- | --- | --- |
@@ -25,33 +25,32 @@ The examples below are tasks for these two Skills. Install the Skill once and re
 
 ### Install walletauth {#released-skill}
 
-<!-- verified:start -->
-Use the [released Skill](/skills/walletauth/@RELEASE_VERSION@/SKILL.md) with [CLI @RELEASE_VERSION@](@RELEASE_GITHUB@) on Linux. You need Node.js 22.22.0 or later, npm 10 or later, util-linux `flock` and a writable npm prefix on `PATH`. The operator must explicitly enable autonomous management on a freshly initialized development or test deployment.
+<!-- shared:skill-install -->
 
-```sh
-npm install --global --ignore-scripts walletauth-cli@@RELEASE_VERSION@
-walletauth --version
-```
+### Installation questions {#installation-questions}
 
-Confirm `@RELEASE_VERSION@`, then run the row for your runtime from the project root.
-<!-- verified:end -->
+Ask only for unresolved choices. Combine related questions, show relevant candidates and substitute actual versions and paths. A decline leaves the installation unchanged.
 
-<!-- release:unavailable -->
-
-| Agent | Installation | Project directory |
+| Condition | Exact question | Behavior if unresolved |
 | --- | --- | --- |
-| Codex | `walletauth setup skills --agent codex --scope project` | `.agents/skills/walletauth` |
-| Claude Code | `walletauth setup skills --agent claude-code --scope project` | `.claude/skills/walletauth` |
-| OpenClaw | `walletauth setup skills --agent openclaw --scope project` | `skills/walletauth` |
-
-Use `--scope user` or `--global` in place of `--scope project` for a user installation. Verify that `skill_path` contains `SKILL.md`, `LICENSE` and `references/workflow.md`. Start a new agent session and confirm the Skill is available.
+| The target host cannot be inferred | “Which agent should use WalletAuth here — Codex, OpenClaw or Claude Code?” | Do not install for every detected host. |
+| Several projects or OpenClaw agents are plausible | “Which project or OpenClaw workspace should receive the Skill?” | Show the relevant candidates. Do not guess from the shell directory. |
+| The requested reach is ambiguous | “Should the Skill be available only here or across your projects for this agent?” | Prefer the active project for “here.” Wait if no safe target exists. |
+| Matching CLI absent and user-level install not covered | “WalletAuth needs a matching CLI. May I install walletauth-cli version V for your user account?” | Substitute the verified version. If declined, make no new installation and report the prerequisite. |
+| Existing trusted versions differ | “I found CLI X and Skill Y. May I update them to the reviewed version V? The CLI may also serve other projects.” | Show actual versions and affected locations. Keep the existing pair until authorized. Never silently downgrade. |
+| Local changes or a name collision | “I found a customized walletauth Skill at PATH. Should I leave it in place and stop, or check another scope?” | Preserve it. Check for shadowing before proposing an alternative. Never silently overwrite or move it. |
+| Approved source requires a local archive | “Which reviewed WalletAuth archive and independently verified SHA-256 should I use?” | Wait for trustworthy release evidence. A mismatched digest is a hard stop. |
 
 <!-- verified:start -->
-```sh
-walletauth doctor --skill-version @RELEASE_VERSION@
-```
+### Prompts for your agent
 
-Expect `status` of `success` and version `@RELEASE_VERSION@`. If installing from an archive, compare its SHA-256 with `@RELEASE_SHA256@` before installation. Stop on a mismatch.
+| Host | Copyable prompt |
+| --- | --- |
+| Codex | Install the WalletAuth Skill in this Codex project from the verified release at https://walletauth.dev/get-started/. Install the matching CLI for my user if missing. Confirm that I can select $walletauth here. Preserve customizations and stop before contacting an issuer or using a wallet. |
+| OpenClaw | Install the WalletAuth Skill in this OpenClaw agent’s active workspace from the verified release at https://walletauth.dev/get-started/. Install the matching CLI for my user if missing. Verify that this agent can load it and run the CLI in its execution environment. Leave other workspaces unchanged. Stop before issuer or wallet operations. |
+| Claude Code | Install the WalletAuth Skill for this Claude Code project from the verified release at https://walletauth.dev/get-started/. Install the matching CLI for my user if missing. Verify that /walletauth is available here. Preserve local changes. Stop before issuer or wallet operations. |
+
+### Connect in a separate task
 
 Before wallet work, set `TRUSTED_ORIGIN` to the operator-confirmed HTTPS origin without a path or trailing slash. HTTP is permitted only on a development loopback address. Check the issuer anonymously.
 

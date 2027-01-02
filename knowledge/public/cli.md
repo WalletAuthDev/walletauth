@@ -58,11 +58,16 @@ Running `walletauth` alone also prints help. These commands need no options, wal
 
 ### Doctor {#doctor}
 
-`walletauth doctor [--skill-version VERSION] [--origin ORIGIN]` checks the runtime and packaged files. Pass the Skill version to verify compatibility. Add an origin for anonymous provider discovery. No wallet or grant is required.
+`walletauth doctor [--skill-version VERSION] [--origin ORIGIN]` checks the runtime and packaged files. Pass the Skill version to verify compatibility. Add an origin for anonymous provider discovery. No wallet or grant is required. Doctor can inherit `AGENT_AUTH_ORIGIN` and create private directories and a lock. Skip it for a no-write check. For installation, verify the actual Skill metadata and files first, then clear the origin for this process.
 
 <!-- verified:start -->
 ```sh
-walletauth doctor --skill-version @RELEASE_VERSION@
+env -u AGENT_AUTH_ORIGIN walletauth doctor --skill-version @RELEASE_VERSION@
+```
+
+Only for a separate issuer check after confirming the origin, run
+
+```sh
 walletauth doctor --skill-version @RELEASE_VERSION@ --origin "$TRUSTED_ORIGIN"
 ```
 <!-- verified:end -->
@@ -80,6 +85,7 @@ Success includes `{"status":"success","version":"@RELEASE_VERSION@"}`. Exit 2 me
 | `walletauth setup --agent TARGET --scope SCOPE` | Installs or verifies the CLI and installs the complete Skill. |
 | `walletauth setup skills --agent TARGET --scope SCOPE` | Installs the Skill using the current CLI. Add `--install-cli` to include CLI installation. |
 
+<!-- verified:start -->
 Select one target and scope. Run a project installation from the project root.
 
 ```sh
@@ -94,7 +100,6 @@ walletauth setup skills --agent codex --scope project
 
 `--global` selects user scope and conflicts with project scope. For installation from a reviewed archive, supply `--tarball` and `--sha256` together in a mode that installs the CLI. The archive must be a regular file no larger than 8 MiB.
 
-<!-- verified:start -->
 ```sh
 walletauth setup --agent codex --scope project \
   --tarball ./walletauth-cli-@RELEASE_VERSION@.tgz \
@@ -102,7 +107,7 @@ walletauth setup --agent codex --scope project \
 ```
 <!-- verified:end -->
 
-Check `runtime`, `scope`, `skill_path`, `skill_changed` and `cli_changed`. Confirm `SKILL.md`, `LICENSE` and `references/workflow.md` exist at the returned path. Reopen the agent session. Setup never initializes a wallet. On exit 2, inspect the selected target, permissions, archive and any existing modified Skill. Preserve unrelated files.
+`--global` is an alias for `--scope user`. The result field `cli_changed` covers only this setup invocation. Report any earlier npm installation separately. Check `runtime`, `scope`, `skill_path`, `skill_changed` and `cli_changed`. Confirm `SKILL.md`, `LICENSE` and `references/workflow.md` exist at the returned path. Reopen the agent session. Setup never initializes a wallet. On exit 2, inspect the selected target, permissions, archive and any existing modified Skill. Preserve unrelated files.
 
 ### Repository help {#delegated-help}
 

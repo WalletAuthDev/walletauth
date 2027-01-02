@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { access, cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { access, cp, mkdir, mkdtemp, readFile, readdir, readlink, symlink, unlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -94,6 +94,84 @@ await test('sets up the exact skill in each explicit scope and rejects unrelated
   const setup = ['setup', '--agent', 'codex', '--scope', 'project', '--tarball', tarball];
   assert.throws(() => run([...setup, '--sha256', '0'.repeat(64)], { cwd: project, stdio: 'pipe' }), /tarball digest mismatch/);
   assert.equal(json([...setup, '--sha256', sha256], { cwd: project }).cli_changed, true);
+});
+
+await test('honors only absolute OpenClaw user overrides and checks flock before writing', async () => {
+  const cwd = await mkdtemp(join(process.cwd(), 'override-'));
+  const args = ['setup', 'skills', '--agent', 'openclaw', '--scope', 'user'];
+  const env = { ...process.env, OPENCLAW_STATE_DIR: 'relative' };
+  assert.throws(() => run(args, { cwd, env, stdio: 'pipe' }), /absolute OPENCLAW_STATE_DIR/);
+  assert.deepEqual(await readdir(cwd), []);
+  env.OPENCLAW_STATE_DIR = join(cwd, 'gateway');
+  await writeFile(join(cwd, 'flock'), '#!/bin/sh\necho util-linux\n', { mode: 0o700 });
+  assert.throws(() => run(args, { cwd, env: { ...env, PATH: cwd + ':' + env.PATH }, stdio: 'pipe' }), /-w and -E/);
+  assert.deepEqual(await readdir(cwd), ['flock']);
+  const path = join(cwd, 'gateway/skills/walletauth');
+  assert.equal(json(args, { cwd, env }).skill_path, path);
+  for (const file of references) assert.deepEqual(await readFile(join(path, file)), await readFile(join(pkg, skill, file)));
+});
+
+const setupProject = ['setup', 'skills', '--agent', 'codex', '--scope', 'project'];
+await test('preserves active locks, backups, symlinks and edited managed files', async () => {
+  const cwd = await mkdtemp(join(process.cwd(), 'conflicts-'));
+  const path = json(setupProject, { cwd }).skill_path;
+  const refuse = message => assert.throws(() => run(setupProject, { cwd, stdio: 'pipe' }), message);
+  for (const [file, error] of [['../.walletauth-installing', /active/], ['../.walletauth-previous', /retained backup/],
+    ['custom.md', /unrelated/]]) {
+    const entry = join(path, file);
+    await writeFile(entry, 'keep');
+    refuse(error);
+    assert.equal(await readFile(entry, 'utf8'), 'keep');
+    await unlink(entry);
+  }
+  const marker = join(path, '.walletauth-install.json');
+  const original = await readFile(marker);
+  await unlink(marker);
+  await symlink('LICENSE', marker);
+  refuse(/symlinks/);
+  assert.equal(await readlink(marker), 'LICENSE');
+  await unlink(marker);
+  await writeFile(marker, original);
+  await writeFile(join(path, 'LICENSE'), 'custom');
+  refuse(/modified/);
+  assert.equal(await readFile(join(path, 'LICENSE'), 'utf8'), 'custom');
+});
+
+await test('installation and local checks isolate inherited discovery and preserve private state', async t => {
+  let requests = 0;
+  const server = createServer((_request, response) => { requests++; response.writeHead(503).end(); });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const version = run(['--version']).trim();
+  for (const online of [true, false]) {
+    if (!online) await new Promise(resolve => server.close(resolve));
+    const cwd = await mkdtemp(join(process.cwd(), 'local-'));
+    const env = { ...process.env, AGENT_AUTH_ORIGIN: origin, XDG_STATE_HOME: join(cwd, 'private') };
+    const runtime = join(env.XDG_STATE_HOME, 'walletgate/agent-auth');
+    await mkdir(runtime, { recursive: true, mode: 0o700 });
+    await writeFile(join(runtime, 'identity.json'), 'preserve', { mode: 0o600 });
+    const cli = async args => (await execute(executable, args, { cwd, env })).stdout;
+    const { skill_path } = JSON.parse(await cli(setupProject));
+    const snapshot = async () => Promise.all((await readdir(cwd, { recursive: true, withFileTypes: true }))
+      .filter(entry => entry.isFile()).map(async entry => {
+        const file = join(entry.parentPath, entry.name);
+        return [file, sha(await readFile(file))];
+      }));
+    const before = await snapshot();
+    // A strict check runs only --version and reads the installed release files.
+    assert.equal((await cli(['--version'])).trim(), version);
+    for (const file of references) assert.deepEqual(await readFile(join(skill_path, file)), await readFile(join(pkg, skill, file)));
+    const entry = await readFile(join(skill_path, 'SKILL.md'), 'utf8');
+    assert.equal(/^  version: "([^"]+)"$/m.exec(entry)[1], version);
+    assert.deepEqual(await snapshot(), before);
+    assert.deepEqual(await readdir(runtime), ['identity.json']);
+    const { stdout } = await execute('env', ['-u', 'AGENT_AUTH_ORIGIN', executable, 'doctor', '--skill-version', version], { cwd, env });
+    assert.deepEqual(JSON.parse(stdout), { status: 'success', version });
+    assert.deepEqual((await readdir(runtime)).sort(), ['identity.json', 'runtime.lock']);
+    assert.equal(await readFile(join(runtime, 'identity.json'), 'utf8'), 'preserve');
+    assert.equal(requests, 0);
+  }
 });
 
 if (packageName === 'walletauth-cli') {

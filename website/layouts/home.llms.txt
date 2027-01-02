@@ -5,7 +5,7 @@
 ## Documentation
 
 - [Home](https://walletauth.dev/index.md): Understand the four capabilities and choose an interface.
-- [Get Started](https://walletauth.dev/get-started/index.md): Verify the release, install the CLI and Skill, and list authorized applications.
+- [Get Started](https://walletauth.dev/get-started/index.md): {{ if eq hugo.Data.release.status "verified" }}Install and verify walletauth-cli@{{ hugo.Data.release.version }} and Skill {{ hugo.Data.release.version }} before choosing an issuer.{{ else }}No verified installation recommendation is available.{{ end }} Listing authorized applications is a separate task.
 - [Skills](https://walletauth.dev/skills/index.md): Find task prompts, required approvals, expected outcomes and recovery.
 - [CLI](https://walletauth.dev/cli/index.md): Find supported commands, options and exit conditions.
 - [API](https://walletauth.dev/api/index.md): Identify the exact issuer, browser views, endpoints and authorization requirements.
