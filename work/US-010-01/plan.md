@@ -12,3 +12,5 @@ Follow docs/PROJECT_STRUCTURE.md and the exact files in scope.json. Recover PR #
 - AC-02, AC-04 through AC-09 — distribution integration tests for exact targets, integrity, conflicts, repeat setup, monitored local checks and read-only snapshots. Review host-only preconditions separately.
 - AC-12 — website fixtures, five pages, machine indexes, browser accessibility and responsive checks.
 - Run bash scripts/verify.sh and review full diff and scope before QA. Wait for finished-result review before PR/CI and human merge before acceptance.
+
+Technical revision — include website/layouts/home.llms.txt so the short discovery index also separates installation from the authorized read and respects unavailable recommendations.

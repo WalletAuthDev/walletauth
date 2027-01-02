@@ -179,6 +179,7 @@ class WebsiteTests(unittest.TestCase):
             guide = (site / "index.md").read_text()
             shared = sources["references/workflow.md"].decode().split("\n\n")[1]
             self.assertEqual(guide.count(shared), 1)
+            self.assertIn("walletauth-cli@0.1.4 and Skill 0.1.4", (site / "llms.txt").read_text())
             self.assertIn("/skills/index.md", (site / "llms.txt").read_text())
             self.assertIn("With `clients:read`, the Skill uses `walletauth list`", (site / "llms-full.txt").read_text())
             self.assertFalse((site / "openapi.json").exists())
@@ -292,6 +293,7 @@ class WebsiteTests(unittest.TestCase):
 
             local = build("local", {"status": "unavailable", "message": "Engineering fixture."})
             for output in [withdrawn, local]:
+                self.assertIn("No verified installation", (output / "site/llms.txt").read_text())
                 for page in ["llms.txt", "llms-full.txt", "get-started/index.md", "skills/index.md",
                              "cli/index.md", "index.md", "api/index.md"]:
                     text = (output / "site" / page).read_text()

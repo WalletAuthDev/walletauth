@@ -1,6 +1,6 @@
 +++
 title = "Get started with WalletAuth"
-description = "Install the verified WalletAuth CLI and matching Skill, then list authorized applications on a test issuer."
+description = "Check installation availability and verify the WalletAuth Skill locally. List authorized applications in a separate task."
 +++
 
 <!-- shared:skill-install -->
@@ -41,9 +41,10 @@ Continue with a file install only if the output ends in `OK`. Stop if the checks
 ### Install from npm {#install-from-npm}
 
 <!-- verified:start -->
+Skip installation if the trusted CLI already matches. For an authorized missing CLI, choose one method.
 ```sh
 npm install --global --ignore-scripts walletauth-cli@@RELEASE_VERSION@
-walletauth --version
+command -v walletauth
 ```
 
 For a verified local file, replace the npm install command with `npm install --global --ignore-scripts ./walletauth-cli-@RELEASE_VERSION@.tgz`. Use one installation method. Expect `@RELEASE_VERSION@`.
@@ -54,6 +55,11 @@ If the prefix is unwritable, stop. An operator can prepare a private prefix and 
 export PATH="$HOME/.local/bin:$PATH"
 npm install --global --prefix "$HOME/.local" --ignore-scripts walletauth-cli@@RELEASE_VERSION@
 command -v walletauth
+```
+
+Before executing the resolved CLI, verify that its path and package files match the trusted installation. Stop on a mismatch. Otherwise check the version.
+
+```sh
 walletauth --version
 ```
 <!-- verified:end -->
