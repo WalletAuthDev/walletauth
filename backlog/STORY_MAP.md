@@ -150,3 +150,5 @@ US-001 records the human's decisions for its delivered scope; the historical pro
 ## GitHub discovery
 
 [US-009-01](US-009-01.md) extends [US-009](US-009.md) to GitHub. A reader discovers WalletAuth, chooses a Skill, CLI or API, verifies the trusted issuer and lists the applications their wallet can read.
+
+An operator follows Get Started or asks the current agent to [install and verify WalletAuth](US-010-01.md). The agent reports the selected Skill and CLI versions, location and readiness before any identity operation.
