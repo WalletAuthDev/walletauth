@@ -2,6 +2,15 @@
 
 Use the matching installed WalletAuth CLI in a Linux runtime. The operator enables autonomous management on a freshly initialized development or test WalletAuth deployment.
 
+## Verify local setup
+
+1. Identify the requested host, scope and root from trusted session context. Inspect the host list for the enabled `walletauth` entry at the expected path. Check Codex `$walletauth`, Claude Code `/walletauth` or the selected OpenClaw agent’s eligibility. A disabled or shadowed entry blocks readiness. If discovery is stale, report “Installed, pending host verification” and recheck after refresh without reinstalling.
+2. Compare the selected `SKILL.md`, `LICENSE` and `references/workflow.md` with the reviewed release bytes. Verify the executable path and package provenance inside this runtime before running `walletauth --version`. Compare the actual front matter `metadata.version` and CLI output independently with the reviewed version. Stop if any evidence is missing or differs.
+3. For a check-only request, skip doctor and report the diagnostic untested. Only during authorized installation verification, run `env -u AGENT_AUTH_ORIGIN walletauth doctor --skill-version VERSION` with the validated version as one argument. It can create private directories and a lock. Require success and the expected version. This checks compatibility only.
+4. Report host, scope, path, both versions, what changed or was reused, visibility, compatibility and any next action. Never include protected files or environment values. Stop without contacting an issuer, inspecting a wallet, signing in or running application commands.
+
+## Credential tasks
+
 | Task | Command after `walletauth` |
 |---|---|
 | Initialize with the task's trusted origin | `init --origin http://localhost:3000` |

@@ -32,8 +32,10 @@ function prerequisites() {
   if (process.env.NODE_TLS_REJECT_UNAUTHORIZED === '0') {
     throw new Error('Unset NODE_TLS_REJECT_UNAUTHORIZED=0 before using WalletAuth.');
   }
-  if (spawnSync('flock', ['--version'], { stdio: 'ignore' }).status !== 0) {
-    throw new Error('Install util-linux flock and make it executable on PATH.');
+  const flock = spawnSync('flock', ['--help'], { encoding: 'utf8' });
+  if (flock.status !== 0 || !/\s-w[, ]/.test(flock.stdout) || !/\s-E[, ]/.test(flock.stdout) ||
+      !/util-linux/.test(spawnSync('flock', ['--version'], { encoding: 'utf8' }).stdout)) {
+    throw new Error('Install util-linux flock with -w and -E and make it executable on PATH.');
   }
 }
 

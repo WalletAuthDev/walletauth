@@ -3,7 +3,7 @@ title = "Get started with WalletAuth"
 description = "Install the verified WalletAuth CLI and matching Skill, then list authorized applications on a test issuer."
 +++
 
-Install the WalletAuth CLI and Skill, then ask your agent to **list the OAuth applications its wallet can read**. You will see either authorized applications or a successful empty list. This exercise leaves every application unchanged.
+<!-- shared:skill-install -->
 
 [Requirements](#eligibility) · [Install the CLI](#install-cli) · [Install the Skill](#install-skill) · [Check the issuer](#check-the-issuer) · [Choose an identity](#use-your-identity) · [List applications](#list-applications) · [Reuse the identity](#reuse-the-identity)
 
@@ -23,12 +23,6 @@ You can install and check the software without signing in. For the wallet steps,
 Use a private Linux user account with persistent storage. Keep wallet state outside the project and Skill directories. Keep keys, signatures, session cookies, tokens and client secrets out of chats and logs.
 
 ## Install the CLI {#install-cli}
-
-<!-- verified:start -->
-This walkthrough pairs **`walletauth-cli@@RELEASE_VERSION@`** with **WalletAuth Skill `@RELEASE_VERSION@`**. The command installed by npm is `walletauth`.
-<!-- verified:end -->
-
-<!-- release:unavailable -->
 
 ### Verify the release {#verify-release}
 
@@ -54,7 +48,7 @@ walletauth --version
 
 For a verified local file, replace the npm install command with `npm install --global --ignore-scripts ./walletauth-cli-@RELEASE_VERSION@.tgz`. Use one installation method. Expect `@RELEASE_VERSION@`.
 
-If npm’s global prefix is unwritable, use a private prefix instead. Keep the same `PATH` in the agent’s environment.
+If the prefix is unwritable, stop. An operator can prepare a private prefix and authorize this alternative after checking the path. Keep the same `PATH` in the agent’s environment.
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
@@ -66,6 +60,7 @@ walletauth --version
 
 ## Install the Skill {#install-skill}
 
+<!-- verified:start -->
 Run **one** setup command from the project root. For Codex, use the following command.
 
 ```sh
@@ -80,13 +75,15 @@ walletauth setup skills --agent codex --scope project
 
 For installation across your projects, replace `--scope project` with `--scope user` or `--global`. Check the returned `skill_path` for `SKILL.md`, `LICENSE` and `references/workflow.md`. Reopen the project in a fresh agent session and confirm it can find the `walletauth` Skill. Setup creates no wallet and requests no signature.
 
+<!-- verified:end -->
+
 ### Check compatibility {#check-compatibility}
 
 <!-- verified:start -->
-Run the software check before using credentials.
+Clear the inherited origin for this process only. Run after comparing the installed files and versions. Skip this step for a no-write check.
 
 ```sh
-walletauth doctor --skill-version @RELEASE_VERSION@
+env -u AGENT_AUTH_ORIGIN walletauth doctor --skill-version @RELEASE_VERSION@
 ```
 
 Look for these fields in the result. Additional diagnostic fields may appear.
@@ -95,6 +92,10 @@ Look for these fields in the result. Additional diagnostic fields may appear.
 {"status":"success","version":"@RELEASE_VERSION@"}
 ```
 <!-- verified:end -->
+
+## Next task — use an identity
+
+Stop here after installation. Only on a separate request, use a trusted test deployment to list authorized applications. A successful empty list is valid. This example leaves applications unchanged.
 
 ## Check the issuer {#check-the-issuer}
 
@@ -171,7 +172,7 @@ After a confirmed logout, reopen the agent with the same private state and run `
 
 | Symptom | What to do |
 | --- | --- |
-| Wrong executable or Skill version | Inspect `command -v walletauth` and the reported `skill_path`. Install the matching pair and reopen the project. |
+| Wrong executable or Skill version | Inspect `command -v walletauth` and the reported `skill_path`. Stop and confirm the reviewed update and affected paths first. |
 | Agent cannot find its Skill | Confirm the selected runtime, install scope and all three files. Restart the session from the project root. |
 | Discovery or TLS check failed | Check the exact origin, certificate trust and enabled test profile with the operator. Keep certificate verification enabled. |
 | Identity differs after restart | Check the Linux account and `$XDG_STATE_HOME/walletgate` or `~/.local/state/walletgate`. Preserve the files. |
