@@ -33,4 +33,4 @@ The repository settings need an administrator. Verify the live fields with `gh a
 
 ## Human acceptance
 
-Pending human merge. Implementation approval and permission to open a PR are recorded separately from business acceptance.
+Recovered from [PR #46](https://github.com/WalletAuthDev/walletauth/pull/46). WalletAuthDev merged head 3822965aed6d827c5e223d9ee1e694fee9a8e465 at 2027-01-02T03:23:39Z as c838ebebbc318a873c78d3d716110acc1d3e2cb2. [Harness and product verification](https://github.com/WalletAuthDev/walletauth/actions/runs/53239532110/job/164871287438) and [PR path scope](https://github.com/WalletAuthDev/walletauth/actions/runs/53239532110/job/164871287801) succeeded. Earlier local limitations remain documented above.
