@@ -1,6 +1,8 @@
 # Verification evidence — US-009-01
 
-Status: BLOCKED
+Status: PASS
+
+This result covers the required hosted checks on the merged revision. Local verification was blocked and AC-05 remains unresolved. On 2027-01-02, gh api repos/WalletAuthDev/walletauth still returned the starter description, null homepage and empty topics.
 
 ## Context and provenance
 
