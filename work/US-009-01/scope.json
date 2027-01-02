@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "story": "US-009-01",
+  "allowed": [
+    {
+      "path": "README.md",
+      "kind": "file"
+    },
+    {
+      "path": "backlog/STORY_MAP.md",
+      "kind": "file"
+    },
+    {
+      "path": "backlog/US-009-01.md",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-009-01/plan.md",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-009-01/evidence.md",
+      "kind": "file"
+    },
+    {
+      "path": "work/US-009-01/scope.json",
+      "kind": "file"
+    }
+  ]
+}
