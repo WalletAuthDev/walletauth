@@ -146,3 +146,7 @@ US-001 records the human's decisions for its delivered scope; the historical pro
 [US-008](US-008.md) documents the website and identity-service URLs. An owner can discover the service, approve a CLI flow in the browser, and list the authorized applications on one trusted identity origin. An agent can check issuer eligibility before it requests access.
 
 [US-009](US-009.md) groups public guidance into Home, Get Started, Skills, CLI and API. A first-time user can install the matching Skill and CLI, verify eligibility and list authorized applications from Get Started alone.
+
+## GitHub discovery
+
+[US-009-01](US-009-01.md) extends [US-009](US-009.md) to GitHub. A reader discovers WalletAuth, chooses a Skill, CLI or API, verifies the trusted issuer and lists the applications their wallet can read.

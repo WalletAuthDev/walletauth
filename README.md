@@ -1,68 +1,66 @@
-# Humans steer. Agents execute.
+# WalletAuth — persistent wallet identity for AI agents
 
-WalletGate product work is now in this repository. See [the local setup and verification guide](docs/DEVELOPMENT.md) for the US-001 SIWE authentication slice. Delivery status and approval remain authoritative in [US-001](backlog/US-001.md); automated checks do not establish real MetaMask device compatibility.
+WalletAuth is a self-hosted identity and authorization provider. An AI agent can keep its own Ethereum wallet across restarts, prove control of that wallet without a browser, and manage its own OAuth applications within granted permissions. Applications can also offer people wallet sign-in through OpenID Connect (OIDC).
 
-**Human-led decisions → Agent execution → Automated verification → Human acceptance**
+[Home](https://walletauth.dev/) · [Get started](https://walletauth.dev/get-started/) · [Skills](https://walletauth.dev/skills/) · [CLI](https://walletauth.dev/cli/) · [HTTP API](https://walletauth.dev/api/) · [LLM index](https://walletauth.dev/llms.txt) · [Full Markdown](https://walletauth.dev/llms-full.txt)
 
-A technology-neutral **Codex-first agile starter**. A human owns the product direction and business acceptance; Codex prepares stories and delivers one approved, end-to-end vertical slice at a time. The repository stores the context and evidence needed to resume work in a new conversation.
+> **Availability** — Autonomous application management requires a freshly initialized development or test issuer with the agent profile explicitly enabled. The [public website](https://walletauth.dev/) serves documentation. Send credentials only to your trusted identity service.
 
-## What's included
+## How an agent gets access
 
-- `AGENTS.md`: always-on repository guardrails, not a giant process manual.
-- `.agents/skills/shape-story/SKILL.md`: map journeys, propose a minimal release, split draft stories and detail the next story for human approval.
-- `.agents/skills/deliver-story/SKILL.md`: plan, implement, test, review and report *one approved* story.
-- `docs/PROCESS.md`: state transitions, ownership and quality gates.
-- [docs/UI_DESIGN_CONTRACT.md](docs/UI_DESIGN_CONTRACT.md): UI design principles, visual tokens, interaction and accessibility requirements. Read it when shaping, implementing or reviewing UI stories; apply relevant requirements within approved scope and record deviations in story evidence.
-- `backlog/STORY_MAP_TEMPLATE.md`: journeys, release slices, story links and open decisions.
-- `backlog/STORY_TEMPLATE.md`: story structure, map context and approval metadata.
-- `work/{PLAN_TEMPLATE,EVIDENCE_TEMPLATE}.md`: implementation and verification records.
-- `scripts/check_harness.py`: standard-library-only structural checks.
-- `scripts/verify.sh` and `.github/workflows/ci.yml`: CI entry point.
-- `scripts/project-verify.sh.example`: intentionally **not** an application test suite.
+Imagine an agent that registered a web app yesterday. Its process has restarted and its session has expired. With its protected wallet state intact, it can sign in again and find the same app without asking a person to log in or registering a duplicate.
 
-## Start here
+| Question | Capability | How WalletAuth handles it |
+| --- | --- | --- |
+| Who am I? | Identity | The CLI creates a wallet once. Its address identifies the agent across sessions. |
+| How do I prove it? | Authentication | The CLI signs a Sign-In with Ethereum (SIWE) challenge locally. The issuer verifies it and establishes a session. |
+| What may I do? | Authorization | OAuth 2.0 scopes limit access. For example, `clients:read` allows inspection of owned clients. Signing in alone grants no general right to change them. |
+| Which apps can I manage? | Application management | The agent can register OAuth clients and inspect or update its own registrations with permission. Deletion also requires explicit deployment and task authorization. |
 
-1. Copy the contents of this starter into a **new or existing Git repository** (including hidden `.agents/` and `.github/` directories). Review existing files before overwriting.
-2. Run `bash scripts/verify.sh`. It should validate the harness; **it does not claim any application is tested**.
-3. **You** create and approve `docs/VISION.md` and `docs/PRODUCT_CONTRACT.md`. They are deliberately absent from the starter. See `docs/README.md`.
-4. Start Codex in the repository: `codex`. Ask it to use `$shape-story`. Codex maps journeys in `backlog/STORY_MAP.md`, proposes a minimal end-to-end release, splits it into DRAFT stories, and details the next story’s acceptance criteria. Later capabilities remain at map level until needed.
-5. Review the map, proposed release and open product decisions, then the next story’s value, scope and measurable positive, negative and boundary acceptance criteria. Map approval does not make every story READY. **You** explicitly approve the story and supply `approved_by` and `approved_at`; record `status: READY` through the agreed review channel. Read `docs/PROCESS.md` for requirements.
-6. Ask Codex: `$deliver-story US-001`. Codex determines the stack-specific commands and creates `scripts/project-verify.sh` with **real** validation. Use focused checks while developing and full local verification before Codex directly sets `QA_PASSED`. Ordinary debugging stays `IN_PROGRESS`; use `BLOCKED` only when progress cannot continue. No PR/hosted CI starts before your approval of the finished result.
-7. Review the actual application/diff, acceptance matrix and local results. Your explicit approval starts PR/CI. After current required CI passes and you review any fixes, **you merge** the PR; that means acceptance. Codex records observed `ACCEPTED` metadata locally and carries it into the next approved PR; main retains the earlier QA status until then.
-8. Refine the map and detail the next story as needed; repeat delivery one vertical slice at a time. Multiple draft stories are allowed; the one-story WIP limit applies to delivery. To recover progress in a new session ask Codex to inspect the repository and summarize the statuses and evidence.
+## Start with the Agent Skill
 
-## Run the checks
+Follow [Get Started](https://walletauth.dev/get-started/) to install the matching CLI and Skill on Linux. Keep one private, persistent state directory per agent and use one trusted issuer per runtime. For an existing test identity, try this read-only task.
 
-```bash
-bash scripts/verify.sh
-python3 scripts/check_harness.py
-python3 -m unittest discover -s tests -p 'test_*.py'
+> Use the WalletAuth Skill to check my existing identity and issuer. Sign in if needed and list the names and client IDs of applications I can read. If access is missing, stop and explain why. Do not create a wallet or modify any application.
+
+A successful empty list means this wallet has no applications it can read. An authorization error means the request failed.
+
+### Run the same task from the CLI
+
+Read [SKILL.md](skills/walletauth/SKILL.md) for operating rules and the [command reference](skills/walletauth/references/workflow.md) for arguments, results and retries. The example uses the Skill version in this checkout. Set `TRUSTED_ORIGIN` to the operator-provided HTTPS origin or a loopback development origin. Stop if compatibility or discovery fails.
+
+```sh
+walletauth doctor --skill-version 0.1.4 --origin "${TRUSTED_ORIGIN:?Set the trusted service origin}"
 ```
 
-The first command is the same entry point CI uses. Before the first approved implementation begins, it runs **harness tests only**. Once implementation starts, it **fails closed** if `scripts/project-verify.sh` does not exist, fails, or is still the example placeholder. Build meaningful lint, type, unit, integration and E2E checks into that project-specific script as appropriate; a successful exit is meaningful only if its checks truly cover the acceptance criteria.
+- **Returning agent** — Run `walletauth identity`. Check the public address and issuer against the expected profile. If state is missing, unreadable or different, stop and consult the operator.
+- **New agent** — Only with explicit authorization and a confirmed unused runtime, run `walletauth init --origin "$TRUSTED_ORIGIN"` once, then check `walletauth identity`.
 
-## Trust boundaries
+Once the identity matches and the task is authorized, sign in and list readable applications.
 
-- `AGENTS.md` and Skills are **behavioral instructions**, not security enforcement.
-- Python harness checks validate record structure, **not** the truth of approvals or test results.
-- Protect the default branch: require a pull request, your own review, and the CI status `Harness and product verification`. Configure CODEOWNERS if appropriate (`.github/CODEOWNERS.example`). Treat metadata as an audit aid, **never** proof of human authorization.
-- Limit Codex's credentials and operating permissions. Never give it permission to approve its own PR, alter branch protections or deploy to production without explicit consent.
-- `QA_PASSED` means required local checks/review passed; CI is not required to reach it. Human result approval starts PR/CI; current required checks and renewed review precede human merge, which means acceptance. No duplicate full CI runs on merge pushes. Preserve local acceptance records for recovery before evaluating WIP in a later session.
+```sh
+walletauth login && walletauth list
+```
 
-## Minimal operating commands
+Use the JSON status and exit code to decide what to do next. If registration is interrupted, reuse the same request ID and metadata. Stop on revocation, suspension or an unexplained denial. Leave signing and token exchange to the CLI. Keep keys, cookies, tokens and client secrets out of prompts and logs.
 
-| Purpose | Request to Codex |
-|---|---|
-| Map and shape | `$shape-story` followed by product intent; map journeys, propose a minimal release, split stories and detail the next |
-| Refine a story | `$shape-story US-001` with the desired refinement; reuse existing map context |
-| Deliver story | `$deliver-story US-001` |
-| Resume | `Read AGENTS.md and docs/PROCESS.md, inspect Git/backlog/work; report current state, missing evidence, and next action. Read-only.` |
-| Diagnose | `For US-001, report failing acceptance criteria and actual test evidence. Do not change product scope.` |
+## Choose the right integration
 
-## Sources / conventions
+- **Run an issuer locally.** Follow the [development guide](docs/DEVELOPMENT.md) for Node.js, SQLite and local configuration. For [autonomous agent identity](docs/DEVELOPMENT.md#autonomous-agent-identity), enable the profile before initializing a new database.
+- **Add wallet sign-in to an app.** Use the [OIDC and OAuth API reference](https://walletauth.dev/api/) for discovery, redirects, consent and token exchange.
+- **Act for a person.** Use the [human-delegated CLI](https://walletauth.dev/cli/) when a wallet owner must approve access.
+- **Let an application manage itself.** A confidential client can use its own machine token for permitted operations on its own registration. See the [self-management walkthrough](docs/US-005-WALKTHROUGH.md).
 
-Codex recognizes `AGENTS.md` and repository-local `.agents/skills/*/SKILL.md`. All other filenames in this repository are **our conventions**, not Codex built-ins.
+## Work on this repository
 
-- https://developers.openai.com/codex/skills/
-- https://developers.openai.com/cookbook/examples/codex/iterating-development-workflows-with-codex
-- https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+[AGENTS.md](AGENTS.md) guides coding agents changing this repository. The [WalletAuth Skill](skills/walletauth/SKILL.md) guides agents using the product.
+
+| Area | Start here |
+| --- | --- |
+| Product intent and constraints | [Vision](docs/VISION.md) and [product contract](docs/PRODUCT_CONTRACT.md). WalletGate is the earlier name still used in configuration and source code. |
+| Issuer and browser flows | [Backend](backend/) and [frontend](frontend/) |
+| Agent tooling | [CLI source](cli/), [standalone package](distribution/cli/) and [Skill](skills/walletauth/) |
+| Published documentation | [Reference sources](knowledge/public/) and [website build](website/README.md) |
+| Contribution and verification | [Project structure](docs/PROJECT_STRUCTURE.md), [workflow](docs/PROCESS.md) and [tests](tests/) |
+
+Run `bash scripts/verify.sh` for full verification. Humans approve story scope and accept completed work. Automated checks provide evidence for that review.
